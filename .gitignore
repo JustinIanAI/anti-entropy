@@ -1,0 +1,10 @@
+.DS_Store
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+.seg/seg.db
+.seg/seg.db-*
+.seg/runtime/
+.seg/reports/

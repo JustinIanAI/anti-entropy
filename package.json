@@ -1,0 +1,28 @@
+{
+  "name": "anti-entropy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.22"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -b --pretty false",
+    "build": "tsc -b --pretty false",
+    "seg": "node --conditions=development --import tsx packages/surfaces/src/cli/seg.ts",
+    "self-test": "node packages/surfaces/dist/cli/seg.js self-test --strict-self-check"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.3"
+  }
+}

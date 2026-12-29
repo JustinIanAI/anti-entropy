@@ -1,0 +1,78 @@
+{
+  "schema_version": "seg_reference_manifest_v1",
+  "replay": {
+    "enabled_env": "SEG_RUN_REAL_REPO_TESTS=1",
+    "root_env": "SEG_REFERENCE_REPOS_ROOT"
+  },
+  "repositories": [
+    {
+      "id": "loopx",
+      "path": "loopx",
+      "license": "Apache-2.0",
+      "sample_class": "git-derived",
+      "allow_committed_derived_content": "minimal-regression-only",
+      "revisions": [
+        {
+          "reference": "merge-11639",
+          "oid": "e64dbd33661a7bb848d9446ad6d5579a2ca83378",
+          "parent_oids": ["8e65a456b978be4faa844dcceeeba34f55959c70"],
+          "purpose": "foundation-convergence-diff"
+        }
+      ]
+    },
+    {
+      "id": "loopx-workflow",
+      "path": "loopx-workflow",
+      "license": "MIT",
+      "sample_class": "git-derived",
+      "allow_committed_derived_content": "minimal-regression-only",
+      "revisions": [
+        {
+          "reference": "pr-235",
+          "oid": "7709ccb4f99a1f9f1f3a0ebf464c40c9c85ce9cf",
+          "parent_oids": ["35e88e2e2598d71f7fd899b69724b4f99e0e408c"],
+          "purpose": "input-self-defense"
+        },
+        {
+          "reference": "pr-245",
+          "oid": "10bc9ff4f24076e8562d80e858e070ae565b131c",
+          "parent_oids": ["88aaff8060933ac51a79354181c217c26caad46d"],
+          "purpose": "head-binding"
+        },
+        {
+          "reference": "pr-239",
+          "oid": "88aaff8060933ac51a79354181c217c26caad46d",
+          "parent_oids": ["a86ff103fbb62e266a9fd446374bfa8ef3831dee"],
+          "purpose": "symlink-escape"
+        },
+        {
+          "reference": "pr-244",
+          "oid": "a86ff103fbb62e266a9fd446374bfa8ef3831dee",
+          "parent_oids": ["c115325c5a83917c347afefd713a6991ba335830"],
+          "purpose": "trusted-input"
+        }
+      ]
+    },
+    {
+      "id": "agent-lark-ui",
+      "path": "agent-lark-ui/agent-lark-ui",
+      "license": "proprietary-reference",
+      "sample_class": "git-derived",
+      "allow_committed_derived_content": false,
+      "revisions": [
+        {
+          "reference": "pr-62",
+          "oid": "79c0a426198019a6691fec683a41f97d663f502d",
+          "parent_oids": ["dcb52f6272e1afe96006c94c9b455bf6160e91cf"],
+          "purpose": "entrypoint-coverage"
+        },
+        {
+          "reference": "pr-131",
+          "oid": "4118eecfa6eb74d0df14cf0cd11db46ef9ed2619",
+          "parent_oids": ["285de52805b3c03c7f7a3c0b5cbfcb606392b46e"],
+          "purpose": "bin-entrypoint-regression"
+        }
+      ]
+    }
+  ]
+}
