@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { stableStringify } from "@seg/core";
+import type { SourceCollection, SourceCoverage, SourceError } from "@seg/infra";
 import { InputError } from "./errors.js";
+import { dedupeQueueChanges } from "./queue-sources.js";
 
 export interface QueueChange {
   id: string;
@@ -9,6 +11,16 @@ export interface QueueChange {
   role: "foundation" | "point_fix" | "consumer" | "independent" | "unknown";
   health: "ready" | "blocked" | "unknown";
   health_evidence_ref?: string;
+  head_oid?: string;
+  content_oid?: string | null;
+  base_oid?: string | null;
+  refs?: string[];
+  as_of?: string;
+  coverage?: SourceCoverage;
+  repository?: string;
+  pr_number?: number;
+  worktree_path?: string;
+  dirty?: boolean;
 }
 
 export interface QueueEdge {
@@ -29,6 +41,7 @@ export interface QueueView {
   edges: QueueEdge[];
   preserve: string[];
   sequence: string[];
+  errors?: SourceError[];
 }
 
 export interface LocalQueueInput {
@@ -76,9 +89,10 @@ export function inspectLocalQueue(input: {
   data?: LocalQueueInput;
   asOf?: string;
   now?: string;
+  collection?: SourceCollection;
 }): QueueView {
   const asOf = input.data?.as_of ?? input.asOf ?? input.now ?? new Date().toISOString();
-  if (!input.data) {
+  if (!input.data && !input.collection) {
     const base = "unresolved";
     const identity = createHash("sha256").update(stableStringify({ base, asOf })).digest("hex").slice(0, 20);
     return {
@@ -94,30 +108,46 @@ export function inspectLocalQueue(input: {
       sequence: [],
     };
   }
-  const changes = [...(input.data.changes ?? [])].sort((left, right) => left.id.localeCompare(right.id));
+  const data: LocalQueueInput = input.data ?? {
+    changes: input.collection
+      ? dedupeQueueChanges(input.collection.changes).map((change) => ({
+          ...change,
+          role: "unknown" as const,
+          health: "unknown" as const,
+        }))
+      : [],
+  };
+  const changes = [...(data.changes ?? [])].sort((left, right) => left.id.localeCompare(right.id));
   if (new Set(changes.map((change) => change.id)).size !== changes.length) {
     throw new InputError("duplicate_queue_change", "queue change ids must be unique");
   }
-  const edges = [...(input.data.edges ?? [])]
+  const edges = [...(data.edges ?? [])]
     .map((edge) => ({ ...edge, refs: unique(edge.refs) }))
     .sort((left, right) => left.from.localeCompare(right.from)
       || left.to.localeCompare(right.to) || left.kind.localeCompare(right.kind));
-  const base = input.data.base_oid ?? "local-queue";
-  const preserve = unique(input.data.preserve ?? []);
+  const base = data.base_oid ?? (input.collection ? "unresolved" : "local-queue");
+  const preserve = unique(data.preserve ?? []);
+  const coverage = input.collection?.coverage ?? "full";
+  const missing = unique(input.collection?.missing ?? []);
+  const errors = input.collection?.errors ?? [];
+  const identityInput = input.collection
+    ? { base, asOf, changes, edges, preserve, coverage, missing, errors }
+    : { base, asOf, changes, edges, preserve };
   const identity = createHash("sha256")
-    .update(stableStringify({ base, asOf, changes, edges, preserve }))
+    .update(stableStringify(identityInput))
     .digest("hex").slice(0, 20);
   return {
     schema_version: "seg_queue_view_v1",
     snapshot_id: `queue-${identity}`,
     base_oid: base,
     as_of: asOf,
-    coverage: "full",
-    missing: [],
+    coverage,
+    missing,
     changes,
     edges,
     preserve,
-    sequence: input.data.sequence ?? sequence(changes, edges),
+    sequence: data.sequence ?? sequence(changes, edges),
+    ...(input.collection ? { errors } : {}),
   };
 }
 

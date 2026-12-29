@@ -44,9 +44,9 @@
 - [x] T12 CLI 全命令、三个 Skills、Hooks 与 M0 准出
   - 验证：213/213 通过（#235 默认 skip），verify:m0、构建后 9/9 自检、Q1–Q6 离线 PASS；Skills 均 <400B 且 description 合计 293B，hook 幂等非阻塞；P95 formal 2.415ms/warm 45.919ms/cold 200.24ms；CI 固定 Node 22.22.0，外部 Shadow/市场/实时证据仍 blocked
   - 状态：✅
-- [ ] T13 GitHub ETag、Worktree 与原生收据适配器
-  - 验证：同 head 去重、分页 partial、断网降级、收据只读七态
-  - 状态：⏳
+- [x] T13 GitHub ETag、Worktree 与原生收据适配器
+  - 验证：237/237 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；本地 mock 覆盖 ETag/304、分页/限流/断网、同 head/content 去重与 refs 保留、多 worktree、收据七态及缓存挥发性字段隔离；真实 GitHub 与 loopx writer 互操作仍待授权
+  - 状态：✅
 - [ ] T14 非传递队列图、符号碰撞与主题重叠
   - 验证：直接边、正交 preserve、确定性 sequence、未知非无冲突
   - 状态：⏳

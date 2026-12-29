@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import {
   buildEmptyDigest,
+  combineSourceCollections,
   inspectLocalQueue,
   parseLocalReviewInput,
   projectReviewComment,
@@ -9,6 +10,7 @@ import {
 } from "@seg/app";
 import { InputError } from "@seg/app";
 import { stableStringify } from "@seg/core";
+import { fetchOpenPullRequests, inspectWorktrees, type SourceCollection } from "@seg/infra";
 import type { ParsedCli } from "./cli-options.js";
 import { UsageError } from "./cli-options.js";
 
@@ -48,23 +50,46 @@ export function runReviewLens(parsed: ParsedCli): number {
   return 0;
 }
 
-export function runQueueInspect(parsed: ParsedCli): number {
+export async function runQueueInspect(parsed: ParsedCli): Promise<number> {
   if (parsed.positionals[1] !== "inspect") throw new UsageError("queue requires inspect");
   const values = parsed.values;
   const cwd = values.cwd ?? process.cwd();
-  let data: LocalQueueInput | undefined;
-  if (values.input) {
-    const parsedInput = readJson(cwd, values.input);
-    if (Array.isArray(parsedInput)) data = { changes: parsedInput as LocalQueueInput["changes"] };
-    else if (parsedInput && typeof parsedInput === "object") data = parsedInput as LocalQueueInput;
-    else throw new InputError("invalid_queue", "queue input must be an object or change array");
+  const asOf = values["as-of"] ?? new Date().toISOString();
+  if (Number.isNaN(Date.parse(asOf))) throw new InputError("invalid_as_of", "--as-of must be an RFC3339 timestamp");
+  if (values.input && (values.github || values.worktrees)) {
+    throw new InputError("ambiguous_queue_source", "--input cannot be combined with --github or --worktrees");
   }
-  const queue = inspectLocalQueue({
-    ...(data ? { data } : {}),
-    ...(values["as-of"] ? { asOf: values["as-of"] } : {}),
-  });
+  let queue: ReturnType<typeof inspectLocalQueue>;
+  if (values.github || values.worktrees) {
+    const collections: SourceCollection[] = [];
+    if (values.github) {
+      const repository = values.repo ?? values.repository ?? process.env.GITHUB_REPOSITORY;
+      if (!repository || !/^[^/\s]+\/[^/\s]+$/.test(repository)) {
+        throw new InputError("repo_required", "--github requires --repo <owner/name>");
+      }
+      collections.push(await fetchOpenPullRequests({
+        repository,
+        asOf,
+        ...(values["github-api"] ? { apiBaseUrl: values["github-api"] } : {}),
+      }));
+    }
+    if (values.worktrees) {
+      const inventory = inspectWorktrees({ cwd, asOf });
+      collections.push(values.github ? inventory : { ...inventory, missing: [...inventory.missing, "open_pr_queue"] });
+    }
+    queue = inspectLocalQueue({ collection: combineSourceCollections(asOf, collections), asOf });
+  } else {
+    let data: LocalQueueInput | undefined;
+    if (values.input) {
+      const parsedInput = readJson(cwd, values.input);
+      if (Array.isArray(parsedInput)) data = { changes: parsedInput as LocalQueueInput["changes"] };
+      else if (parsedInput && typeof parsedInput === "object") data = parsedInput as LocalQueueInput;
+      else throw new InputError("invalid_queue", "queue input must be an object or change array");
+    }
+    queue = inspectLocalQueue({ ...(data ? { data } : {}), asOf });
+  }
   process.stdout.write(`${stableStringify(queue)}\n`);
-  return 0;
+  return values["strict-self-check"] && (queue.errors?.length ?? 0) > 0 ? 1 : 0;
 }
 
 export function runDigestBuild(parsed: ParsedCli): number {

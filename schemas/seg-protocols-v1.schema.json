@@ -804,6 +804,49 @@
               "target_content_oid": {
                 "$ref": "#/$defs/nonEmptyString"
               },
+              "head_oid": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "content_oid": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "base_oid": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "refs": {
+                "$ref": "#/$defs/uniqueStringList"
+              },
+              "as_of": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "coverage": {
+                "enum": [
+                  "full",
+                  "partial",
+                  "stale",
+                  "unavailable"
+                ]
+              },
+              "repository": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "pr_number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "worktree_path": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "dirty": {
+                "type": "boolean"
+              },
               "role": {
                 "enum": [
                   "foundation",
@@ -871,6 +914,32 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "message": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "status": {
+                "type": "integer"
+              },
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
           }
         }
       }

@@ -5,7 +5,7 @@ export const USAGE = `seg <command> [options]
 Commands:
   check | preflight [--intent <text>]
   review-lens --pr <N> --input <report.json|-> [--format json|markdown-comment]
-  queue inspect [--input <queue.json>] [--as-of <RFC3339>]
+  queue inspect [--input <queue.json>|--github [--repo <owner/name>] [--worktrees]] [--as-of <RFC3339>]
   digest build [--input <queue.json>] [--format json|markdown]
   plugin install --target <dir> [--host generic|claude|codex] [--with-git-hooks]
   rule demote --rule <id> --reason <text> [--format json]
@@ -38,6 +38,11 @@ export function parseCliOptions(argv: string[]) {
       repository: { type: "string" },
       "captured-at": { type: "string" },
       "as-of": { type: "string" },
+      github: { type: "boolean", default: false },
+      worktrees: { type: "boolean", default: false },
+      "github-api": { type: "string" },
+      "native-receipt": { type: "string" },
+      "receipt-diff-hash": { type: "string" },
       goal: { type: "string" },
       intent: { type: "string" },
       paths: { type: "string" },

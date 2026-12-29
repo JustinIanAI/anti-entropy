@@ -26,9 +26,17 @@ const cases = [
   },
   {
     id: "Q3",
-    title: "orthogonal preserve and explicit local queue",
-    suites: ["tests/unit/reasoning/root-cause-folder.test.ts", "tests/unit/reasoning/report-integration.test.ts"],
-    external: ["same-head remote dedup, partial pagination and native worktree receipts belong to T13/T14 and are not claimed"],
+    title: "queue identity, native receipts and orthogonal preserve",
+    suites: [
+      "tests/unit/reasoning/root-cause-folder.test.ts",
+      "tests/unit/reasoning/report-integration.test.ts",
+      "tests/unit/queue-receipts/github-queue.test.ts",
+      "tests/unit/queue-receipts/native-receipts.test.ts",
+      "tests/integration/git/worktrees.test.ts",
+      "tests/integration/cli/t13-queue-sources.test.ts",
+      "tests/integration/git/volatile-completeness-cache.test.ts",
+    ],
+    external: ["live GitHub queue evidence and real loopx writer receipt interoperability require external authorization; automated tests use local mocks and synthetic fixtures", "T14 transitive graphs, symbol collision and topic overlap are not implemented"],
   },
   {
     id: "Q4",

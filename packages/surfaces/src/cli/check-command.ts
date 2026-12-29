@@ -5,6 +5,7 @@ import {
   type SnapshotRequest,
 } from "@seg/app";
 import { stableStringify } from "@seg/core";
+import { probeNativeReceipt } from "@seg/infra";
 import type { ParsedCli } from "./cli-options.js";
 import { UsageError } from "./cli-options.js";
 
@@ -67,12 +68,29 @@ export async function runCheckCommand(
     return 0;
   }
   if (result.ok) {
+    const receipt = values["native-receipt"] ? probeNativeReceipt({
+      cwd,
+      receiptPath: values["native-receipt"],
+      expectedDiffHash: values["receipt-diff-hash"],
+      expected: {
+        baseOid: result.snapshot.diff_base_oid ?? undefined,
+        headOid: values["expected-head"] ?? values["remote-pr-head"] ?? values["remote-head"] ?? values["target-oid"],
+        targetContentOid: result.snapshot.target_content_oid ?? undefined,
+      },
+    }) : undefined;
     const report = await verifySnapshot({
       cwd,
       snapshot: result.snapshot,
       config: result.config,
       targetOid: result.snapshot.target_content_oid!,
       capturedAt: values["captured-at"],
+      ...(receipt ? {
+        completeness: {
+          open_pr_queue: "unavailable" as const,
+          native_receipts: receipt.status,
+          not_measured: receipt.status === "consumed" ? [] : [`native_receipt:${receipt.reason}`],
+        },
+      } : {}),
     });
     process.stdout.write(`${stableStringify(report)}\n`);
     const internalError = report.detector_errors.length > 0;

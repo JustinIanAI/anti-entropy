@@ -13,6 +13,7 @@ export * from "./obligation-packer.js";
 export * from "./review-comment.js";
 export * from "./local-review.js";
 export * from "./local-queue.js";
+export * from "./queue-sources.js";
 export * from "./self-test.js";
 export * from "./verification-cache-key.js";
 export * from "./verify-snapshot.js";

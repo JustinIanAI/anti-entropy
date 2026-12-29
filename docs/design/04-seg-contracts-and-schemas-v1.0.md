@@ -450,6 +450,16 @@ module_ratchet:
               "id": { "$ref": "#/$defs/nonEmptyString" },
               "source_kind": { "enum": ["remote_pr", "local_worktree"] },
               "target_content_oid": { "$ref": "#/$defs/nonEmptyString" },
+              "head_oid": { "$ref": "#/$defs/nonEmptyString" },
+              "content_oid": { "type": ["string", "null"] },
+              "base_oid": { "type": ["string", "null"] },
+              "refs": { "$ref": "#/$defs/uniqueStringList" },
+              "as_of": { "type": "string", "format": "date-time" },
+              "coverage": { "enum": ["full", "partial", "stale", "unavailable"] },
+              "repository": { "$ref": "#/$defs/nonEmptyString" },
+              "pr_number": { "type": "integer", "minimum": 1 },
+              "worktree_path": { "$ref": "#/$defs/nonEmptyString" },
+              "dirty": { "type": "boolean" },
               "role": { "enum": ["foundation", "point_fix", "consumer", "independent", "unknown"] },
               "health": { "enum": ["ready", "blocked", "unknown"] },
               "health_evidence_ref": { "$ref": "#/$defs/nonEmptyString" }
@@ -471,7 +481,21 @@ module_ratchet:
           }
         },
         "preserve": { "$ref": "#/$defs/uniqueStringList" },
-        "sequence": { "type": "array", "items": { "$ref": "#/$defs/nonEmptyString" } }
+        "sequence": { "type": "array", "items": { "$ref": "#/$defs/nonEmptyString" } },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "$ref": "#/$defs/nonEmptyString" },
+              "message": { "$ref": "#/$defs/nonEmptyString" },
+              "status": { "type": "integer" },
+              "page": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
       }
     },
     "workflow_delivery_view_v1": {

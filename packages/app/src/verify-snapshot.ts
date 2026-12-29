@@ -26,6 +26,7 @@ import {
 import type { TrustedConfig } from "./trusted-config.js";
 import { createVerificationCacheKey, createVerificationInputHash } from "./verification-cache-key.js";
 import type { SnapshotBinding } from "@seg/core";
+import { cacheSafeReport, withLiveCompleteness } from "./volatile-completeness.js";
 
 export interface VerifySnapshotRequest {
   cwd: string;
@@ -115,14 +116,14 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       if (cached.hit && isCachedReport(cached.value)) {
         const cachedReport = { ...cached.value };
         delete cachedReport.telemetry;
-        return {
+        return withLiveCompleteness({
           ...cachedReport,
           snapshot: {
             ...cachedReport.snapshot,
             captured_at: request.capturedAt ?? snapshot.captured_at,
           },
           ...(request.telemetry ? { telemetry: request.telemetry } : {}),
-        };
+        }, request.completeness);
       }
     } catch (error) {
       cacheIssues.push(`cache_read_error:${error instanceof Error ? error.message : String(error)}`);
@@ -262,13 +263,16 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
 
   if (cacheEnabled) {
     try {
-      const cacheReport = { ...report };
+      const cacheReport = cacheSafeReport(report);
       delete cacheReport.telemetry;
       const write = writeVerificationCache(request.cwd, cacheKey, cacheReport);
-      if (write.issues.length > 0) return buildReport(write.issues);
+      if (write.issues.length > 0) return withLiveCompleteness(buildReport(write.issues), request.completeness);
     } catch (error) {
-      return buildReport([`cache_write_error:${error instanceof Error ? error.message : String(error)}`]);
+      return withLiveCompleteness(
+        buildReport([`cache_write_error:${error instanceof Error ? error.message : String(error)}`]),
+        request.completeness,
+      );
     }
   }
-  return report;
+  return withLiveCompleteness(report, request.completeness);
 }
