@@ -57,8 +57,8 @@
   - 验证：285/285 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；PR head 缺失/本地新 head/分析中漂移均 fail-closed，11/11 合成幻觉锚点拦截，blob/revision/snapshot/PR/符号/行号反查、base-only 显式校验、最多 3 根因 Markdown 与完整 JSON 保留；mock 请求仅 GET，真实 GitHub 写回审计待 T17
   - 状态：✅
 - [ ] T17 M1 本地固定 revision、真实 PR 补采与 Shadow 验收
-  - 验证：显式固定 OID 回放 5/5 通过（#11639/#56 drift、#12359/#12462/#12343 队列、#83/#62/#131 入口分母）；#124/#136 已补全 base/head/merge OID 与计数，并在不修改兄弟仓的 /tmp 一次性克隆中回放 PASS，API 文件/增删行差均为 0，缺对象 UNAVAILABLE 分支仍保留；真实首 50 个打开 PR（231 文件名、31 edges/30 relationships）P95 1.884ms、顺序无关，全量打开队列 336 PR/4 页无错误，真实条件请求观察到 304；仅最小 OID/计数/时间戳和脱敏聚合入库
-  - 状态：⏸ 离线项完成；真实 Shadow/维护者盲评、loopx-workflow 实际联调、人工依赖/review ground truth 与业务观察证据外部阻塞，未按完成勾选
+  - 验证：30 个固定 PR 已纳入回放；原始只读根 28 PASS + #124/#136 UNAVAILABLE，临时补对象后 30/30 PASS，#235 真实仓 4/4；回放改用生产 merge-base 作为 diff_base 后，#11639 为 101 files/+9618/-5805、三项 API 差均 0，#124/#136 同样为 0；新增 20 个 clone cohort PR 全部 PASS，共 555 hunks/558 symbols，只证明确定性覆盖；真实首 50 PR（231 文件名、31 edges/30 relationships）P95 1.884ms、顺序无关，全量打开队列 336 PR/4 页无错误，真实条件请求观察到 304；仅最小 OID/计数/时间戳和脱敏聚合入库
+  - 状态：⏸ 离线项完成；真实 Shadow/维护者盲评、loopx-workflow 适配器实际接入与联调、人工依赖/review ground truth 与业务观察证据外部阻塞，未按完成勾选
 - [x] T18 Level-B 精确引用与跨运行时词表对称
   - 验证：327/327 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；20 项语言无关引用表覆盖解构/遮蔽/别名/重导出/循环歧义/Python 相对导入，全树残留与 unresolved 并存、off/partial 不猜 clean、闭集双向漂移与 consumer-only 死字面量、缓存隔离覆盖；无重型默认 LSP/二进制依赖
   - 状态：✅
@@ -76,6 +76,6 @@
   - 状态：✅
 - [ ] T23 Q1–Q6、Cohort A–D 与最终发布验收
   - 验证：406/406 通过（5 个真实回放默认 skip），含 #124/#136 的显式固定 revision 回放 5/5 通过；`q:m0` 的 Q1–Q6 离线套件全绿，typecheck/build/schema/skills/arch/self-test/diff-check 通过；139 文件、14826 LOC、最大 299 行；formal/warm/cold CLI 与 queue benchmark 通过，优化后本机 preflight service P95 6.66ms，Node 22.22.0 的 GitHub Actions run 52512630099 全绿；补齐 claude/codex/antigravity/cursor/generic 五宿主显式 target 安装测试
-  - Q1–Q6 边界：Q1 仅离线破坏输入和固定样本，真实维护者盲评未签署；Q2 合成七文件波通过，#12345–#12361 等真实克隆簇未全量回放；Q3 形式化反例与 preserve 测试通过，真实人工依赖图未标注；Q4 灰区/10KB/未知错误和报告校验通过，连续两个观察窗 `<10%` 业务阻塞及零事故无运营证据；Q5 #11639 可回放但因缺少调用方迁移/删减指标未获豁免，#11602 等 cohort 未完成；Q6 缓存/降级/五宿主离线及真实首 50 PR 队列 P95 1.884ms 已通过，跨机持久缓存、宿主常驻零降分和净节省未测量
-  - Cohort A–D：A 已验证 #12359/#12462/#12343 的确定性 diff/hunk/symbol，真实七克隆与 preserve ground truth 不足；B #11639/#56/#124/#136 等可回放，盲评未完成；C #83/#62/#131 入口分母可读取但存在 not_measured，不能声称完整 clean；D #235 真实仓测试及离线依赖波通过，workflow 实际关闭/异常隔离/目标仓联调未执行
+  - Q1–Q6 边界：Q1 仅离线破坏输入和固定样本，真实维护者盲评未签署；Q2 合成七文件波通过，#12345–#12361/#12461/#12465–#12475 共 20 个真实 PR 已完成 merge-base/diff/hunk/symbol 回放，但跨 PR 同构折叠与人工 TP/FP 未验证；Q3 形式化反例与 preserve 测试通过，真实人工依赖图未标注；Q4 灰区/10KB/未知错误和报告校验通过，连续两个观察窗 `<10%` 业务阻塞及零事故无运营证据；Q5 #11639 可回放但因缺少调用方迁移/删减指标未获豁免，#11602 等 cohort 未完成；Q6 缓存/降级/五宿主离线及真实首 50 PR 队列 P95 1.884ms 已通过，跨机持久缓存、宿主常驻零降分和净节省未测量
+  - Cohort A–D：A 已验证 20 个 clone cohort 及 #12359/#12462/#12343 的确定性 diff/hunk/symbol，跨 PR 同构折叠、真实七克隆与 preserve ground truth 不足；B #11639/#56/#124/#136 等可回放且 API 计数一致，盲评未完成；C #83/#62/#131 入口分母可读取但存在 not_measured，不能声称完整 clean；D #235 真实仓测试及离线依赖波通过，只读调查确认 loopx-workflow 尚无 SEG 适配器/总开关，实际关闭、异常隔离和目标仓联调需参考仓接入后执行
   - 状态：⏸ 工程实现与本地/CI 自动验收完成；真实 Shadow、人工盲评、独立留出、两个观察窗、实际 rework 净节省及 Cohort A–D 运营签署外部阻塞

@@ -127,8 +127,9 @@ export async function diffReplay(
 ): Promise<{ metrics: Record<string, unknown>; change: QueueChange }> {
   const base = pull.base_oid!;
   const head = pull.head_oid;
+  const diffBase = gitReadonly(cwd, ["merge-base", base, head]);
   const config = neutralConfig(`offline-replay/${pull.number}`);
-  const analysis = analyzeDiff({ cwd, diffBaseOid: base, targetOid: head, config });
+  const analysis = analyzeDiff({ cwd, diffBaseOid: diffBase, targetOid: head, config });
   const totals = Object.values(analysis.diff_buckets).reduce((sum, bucket) => ({
     additions: sum.additions + bucket.additions,
     deletions: sum.deletions + bucket.deletions,
@@ -149,7 +150,7 @@ export async function diffReplay(
   let symbolCount = 0;
   let hunkCount = 0;
   if (withHunks) {
-    const diff = gitReadonly(cwd, ["diff", "--no-ext-diff", "--no-textconv", "--unified=0", base, head, "--"]);
+    const diff = gitReadonly(cwd, ["diff", "--no-ext-diff", "--no-textconv", "--unified=0", diffBase, head, "--"]);
     const ranges = hunkRanges(diff, paths);
     change.hunks = [...ranges].flatMap(([path, hunks]) => hunks.map((range) => ({ path, ...range })));
     hunkCount = change.hunks.length;
@@ -157,6 +158,7 @@ export async function diffReplay(
   }
   const metrics = {
     commits,
+    diff_base_oid: diffBase,
     files: analysis.files.length,
     additions: totals.additions,
     deletions: totals.deletions,

@@ -21,6 +21,10 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
     const failures: string[] = [];
     const queueChanges = [];
     const queuePulls = new Set([12359, 12462, 12343]);
+    const cloneCohort = new Set([
+      12345, 12346, 12347, 12348, 12349, 12350, 12352, 12353, 12354, 12355,
+      12356, 12358, 12360, 12361, 12461, 12465, 12467, 12471, 12472, 12475,
+    ]);
 
     for (const repository of evidence.repositories) {
       const cwd = repositoryPath(repository.id, root);
@@ -31,7 +35,7 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
           if (!pull.base_oid || !hasCommit(cwd, pull.head_oid) || !hasCommit(cwd, pull.base_oid)) {
             result.status = "UNAVAILABLE";
             result.reason = "fixed_head_or_base_object_missing";
-            if (![124, 136].includes(pull.number)) failures.push(`${key}:unavailable`);
+            if (pull.local_availability !== "missing") failures.push(`${key}:unavailable`);
           } else if (pull.number === 62 || pull.number === 131 || pull.number === 83) {
             const metrics = architectureReplay(cwd, pull, oracle);
             Object.assign(result, metrics);
@@ -41,7 +45,9 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
               failures.push(`${key}:entrypoint_enumeration`);
             }
           } else {
-            const replay = await diffReplay(cwd, pull, oracle, queuePulls.has(pull.number));
+            const replay = await diffReplay(
+              cwd, pull, oracle, queuePulls.has(pull.number) || cloneCohort.has(pull.number),
+            );
             Object.assign(result, replay.metrics);
             result.status = "PASS";
             if (queuePulls.has(pull.number)) queueChanges.push(replay.change);
@@ -50,6 +56,10 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
             }
             if (pull.number === 11639 && (replay.metrics.files as number) === 0) {
               failures.push(`${key}:empty_diff`);
+            }
+            if (cloneCohort.has(pull.number) && (replay.metrics.api_file_delta !== 0
+              || replay.metrics.api_addition_delta !== 0 || replay.metrics.api_deletion_delta !== 0)) {
+              failures.push(`${key}:api_diff_count_mismatch`);
             }
           }
         } catch (error) {
