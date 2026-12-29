@@ -12,6 +12,8 @@ export interface EvaluationHashes {
   canonical_sha256: string;
   evaluation_order_hash: string;
   label_panel_hash: string;
+  threshold_set_hash: string;
+  threshold_set_pre_registered: boolean;
   raw_bytes_observed: boolean;
 }
 
@@ -171,7 +173,12 @@ export interface BenchmarkReport {
   ablation: AblationReport;
   thresholds: Record<string, number>;
   metric_definitions: Record<string, string>;
-  external_evidence_status: "blocked" | "attested";
+  external_evidence_status: "blocked" | "attested" | "non_final_calibration_only";
+  rework_accounting: {
+    evidence_mode: "historical_replay";
+    actual_rework_avoided: 0;
+    live_pilot_net_benefit: "unmeasured";
+  };
   promotion_eligible: boolean;
   recommendation: string;
   level_b_auto_enable: false;

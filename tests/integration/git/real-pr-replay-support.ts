@@ -199,7 +199,7 @@ export async function diffReplay(
   return { metrics, change, cloneFunctions };
 }
 
-export function architectureReplay(cwd: string, pull: PullEvidence, oracle: AstOraclePort) {
+export function architectureReplay(cwd: string, pull: PullEvidence, oracle: AstOraclePort): Record<string, unknown> {
   const analysis = analyzeArchitecture({
     cwd, targetOid: pull.head_oid, config: neutralConfig(`offline-arch/${pull.number}`),
   }, oracle);
@@ -218,6 +218,7 @@ export function architectureReplay(cwd: string, pull: PullEvidence, oracle: AstO
     scanned_files: analysis.scanned_files.length,
     entrypoints: coverage.entrypoints.length,
     entrypoint_missing: coverage.missing.length,
+    entrypoint_missing_paths: coverage.missing,
     entrypoint_ratio: coverage.ratio,
     declared_bin: declared.length,
     declared_bin_missing: binMissing.length,

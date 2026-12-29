@@ -31,6 +31,36 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
       12356, 12358, 12360, 12361, 12461, 12465, 12467, 12471, 12472, 12475,
     ]);
     const apiCountPinned = new Set([...cloneCohort, 11602]);
+    const architectureExpectations: Record<number, Record<string, unknown>> = {
+      62: {
+        tree_files: 231,
+        scanned_files: 231,
+        entrypoints: 31,
+        entrypoint_missing: 0,
+        declared_bin: 7,
+        declared_bin_missing: 0,
+        formal_gap: 0,
+      },
+      83: {
+        entrypoint_missing: 3,
+        entrypoint_missing_paths: [
+          "scripts/goal-harness",
+          "scripts/install-local.sh",
+          "scripts/macos-dashboard-launchagent.sh",
+        ],
+        formal_gap: 1,
+      },
+      131: {
+        tree_files: 299,
+        scanned_files: 299,
+        entrypoints: 37,
+        entrypoint_missing: 1,
+        entrypoint_missing_paths: [".githooks/pre-commit"],
+        declared_bin: 7,
+        declared_bin_missing: 0,
+        formal_gap: 1,
+      },
+    };
 
     for (const repository of evidence.repositories) {
       const cwd = repositoryPath(repository.id, root);
@@ -42,13 +72,15 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
             result.status = "UNAVAILABLE";
             result.reason = "fixed_head_or_base_object_missing";
             if (pull.local_availability !== "missing") failures.push(`${key}:unavailable`);
-          } else if (pull.number === 62 || pull.number === 131 || pull.number === 83) {
+          } else if (pull.number in architectureExpectations) {
             const metrics = architectureReplay(cwd, pull, oracle);
             Object.assign(result, metrics);
             result.status = "PASS";
-            if (pull.number !== 83 && (metrics.tree_files === 0
-              || (metrics.declared_bin > 0 && metrics.declared_bin_missing > 0))) {
-              failures.push(`${key}:entrypoint_enumeration`);
+            if (metrics.tree_files === 0) failures.push(`${key}:empty_architecture_tree`);
+            for (const [metric, expected] of Object.entries(architectureExpectations[pull.number]!)) {
+              if (JSON.stringify(metrics[metric]) !== JSON.stringify(expected)) {
+                failures.push(`${key}:${metric}_expected_${JSON.stringify(expected)}_actual_${JSON.stringify(metrics[metric])}`);
+              }
             }
           } else {
             const replay = await diffReplay(
@@ -155,6 +187,11 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
       mode: "opt-in-readonly-fixed-oids",
       ground_truth: "not_inferred_from_review_counts",
       direct_edge: "synthetic_topology_only_not_a_real_pr_dependency_claim",
+      rework_accounting: {
+        evidence_mode: "historical_fixed_revision_replay",
+        actual_rework_avoided: 0,
+        live_pilot_net_benefit: "unmeasured",
+      },
       queue,
       clone_cohort: cloneEvidenceSummary,
       results,

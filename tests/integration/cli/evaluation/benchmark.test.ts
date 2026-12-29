@@ -10,6 +10,18 @@ import { stableStringify } from "@seg/core";
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const script = join(root, "scripts/evaluate-benchmark.mjs");
 const tsxLoader = join(root, "node_modules/tsx/dist/loader.mjs");
+const FROZEN_THRESHOLD_HASH = sha256({
+  finding_precision: 0.92,
+  pr_precision: 0.9,
+  fpr: 0.05,
+  folding_pilot: 0.85,
+  folding_full: 0.9,
+  citation_validity: 1,
+  preserve_loss: 0,
+  p95_max_regression_ratio: 1.1,
+  fpr_zero_event_min_n: 59,
+  obligation_limit_bytes: 10240,
+});
 
 function sha256(value: unknown): string {
   return createHash("sha256").update(stableStringify(value)).digest("hex");
@@ -75,6 +87,8 @@ function manifest(evidenceClass = "synthetic_self_test", external = false) {
     independent_holdout: external,
     annotation_development_separated: external,
     blind_judge: external,
+    annotator_count: external ? 2 : undefined,
+    threshold_set_hash: external ? FROZEN_THRESHOLD_HASH : undefined,
   };
 }
 

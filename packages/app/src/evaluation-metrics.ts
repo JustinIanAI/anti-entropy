@@ -5,6 +5,7 @@ import type {
   FprMetrics, OverallMetrics, ThresholdStatus, VariantMetrics,
 } from "./evaluation-types.js";
 import { percentile, ratio } from "./evaluation-util.js";
+import { binomialFprUpperBound } from "./binomial-fpr.js";
 
 export const OBLIGATION_LIMIT_BYTES = 10 * 1024;
 export const FPR_ZERO_EVENT_MIN_N = 59;
@@ -20,11 +21,17 @@ export const THRESHOLDS = {
   p95_max_regression_ratio: 1.10,
 };
 
+export const EVALUATION_THRESHOLDS = {
+  ...THRESHOLDS,
+  fpr_zero_event_min_n: FPR_ZERO_EVENT_MIN_N,
+  obligation_limit_bytes: OBLIGATION_LIMIT_BYTES,
+};
+
 export const METRIC_DEFINITIONS: Record<string, string> = {
   tp_fp_fn: "A TP matches one unique expected truth_id with the same rule; unmatched findings are FP and unmatched expected truths are FN.",
   pr_precision: "PR TP: case with >=1 TP; PR FP: case with >=1 FP; PR precision=pr_tp/(pr_tp+pr_fp). Mixed cases can contribute both.",
   fpr: "FPR denominator is explicit negative_pr cases (or negative_rules per rule); numerator is those cases with >=1 FP finding. No implicit negative denominator.",
-  fpr_upper_bound: "For zero events: one-sided 95% Clopper-Pearson upper bound 1-0.05^(1/n); null when events>0 or n=0.",
+  fpr_upper_bound: "One-sided 95% Clopper-Pearson upper bound from observed negative-PR events; null when n=0.",
   folding_accuracy: "Within expected root groups, expected symptom pairs correctly co-located in one predicted root group / all expected within-group pairs.",
   wrong_merges: "Predicted co-located symptom pairs whose expected group ids differ.",
   preserve: "Every expected preserve anchor without a result is missed; status erased counts separately; preserved results must reference known anchors.",
@@ -65,14 +72,13 @@ export function zeroEventFprUpperBound(negativeCount: number): number | null {
 }
 
 function fpr(numerator: number, denominator: number): FprMetrics {
-  const events = numerator === 0 && denominator > 0;
   return {
     numerator,
     denominator,
     value: ratio(numerator, denominator),
     zero_false_positive_prs: denominator - numerator,
-    one_sided_95_upper_bound: events ? zeroEventFprUpperBound(denominator) : null,
-    method: "one-sided 95% Clopper-Pearson; zero-event closed form",
+    one_sided_95_upper_bound: binomialFprUpperBound(numerator, denominator),
+    method: "one-sided 95% Clopper-Pearson; exact beta-binomial inversion",
   };
 }
 

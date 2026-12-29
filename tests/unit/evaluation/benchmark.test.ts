@@ -9,6 +9,37 @@ import {
 
 const REVISIONS = { m1: "m1-revision", m2: "m2-revision" };
 const AS_OF = "2026-12-29T00:00:00.000Z";
+const FROZEN_THRESHOLDS = {
+  finding_precision: 0.92,
+  pr_precision: 0.9,
+  fpr: 0.05,
+  folding_pilot: 0.85,
+  folding_full: 0.9,
+  citation_validity: 1,
+  preserve_loss: 0,
+  p95_max_regression_ratio: 1.1,
+  fpr_zero_event_min_n: 59,
+  obligation_limit_bytes: 10240,
+};
+const FROZEN_THRESHOLD_HASH = sha256(FROZEN_THRESHOLDS);
+
+function externalEvidence(overrides: Record<string, unknown> = {}) {
+  return {
+    evidence_class: "external_blind",
+    independent_holdout: true,
+    annotation_development_separated: true,
+    blind_judge: true,
+    annotator_count: 2,
+    threshold_set_hash: FROZEN_THRESHOLD_HASH,
+    ...overrides,
+  };
+}
+
+function externalRequest(manifest: ReturnType<typeof makeManifest>, predictions: unknown[]) {
+  const input = request(manifest, predictions, predictions);
+  input.labels = { n1: negativeLabels() };
+  return input;
+}
 
 function sha256(value: unknown): string {
   const text = typeof value === "string" ? value : stableStringify(value);
@@ -212,6 +243,11 @@ describe("evaluateBenchmark metrics and frozen evidence", () => {
     expect(result.metrics.m2.tokens).toMatchObject({ total: 130, per_pr: 65 });
     expect(result.metric_definitions.fpr).toContain("negative_pr");
     expect(result.level_b_auto_enable).toBe(false);
+    expect(result.rework_accounting).toEqual({
+      evidence_mode: "historical_replay",
+      actual_rework_avoided: 0,
+      live_pilot_net_benefit: "unmeasured",
+    });
     expect(result.host_resident_zero_regression.status).toBe("blocked");
   });
 
@@ -236,6 +272,26 @@ describe("evaluateBenchmark metrics and frozen evidence", () => {
     const result = evaluateBenchmark(request(manifest, empty, empty));
     expect(result.metrics.m1.fpr.one_sided_95_upper_bound).toBe(0.95);
     expect(result.metrics.m1.thresholds.channel_2.fpr_upper_bound.status).toBe("insufficient_data");
+  });
+
+  it("computes a nonzero-event exact FPR upper bound and accepts a sufficiently large clean sample", () => {
+    const cases = Array.from({ length: 100 }, (_, index) => ({
+      case_id: `negative-${String(index + 1).padStart(3, "0")}`,
+      labels: negativeLabels(),
+    }));
+    const manifest = makeManifest(cases);
+    const predictions = cases.map((item) => negativePrediction(item.case_id));
+    predictions[0]!.findings = [finding("false-positive", null)];
+    const result = evaluateBenchmark(request(manifest, predictions, predictions));
+    expect(result.metrics.m1.fpr).toMatchObject({
+      numerator: 1,
+      denominator: 100,
+      value: 0.01,
+    });
+    expect(result.metrics.m1.fpr.one_sided_95_upper_bound).toBeCloseTo(0.046559811453538935, 12);
+    expect(result.metrics.m1.thresholds.channel_2.fpr_upper_bound.status).toBe("pass");
+    expect(result.metrics.m1.thresholds.channel_2.fpr_upper_bound.observed)
+      .toBeCloseTo(0.046559811453538935, 12);
   });
 
   it("accepts explicit finding-to-truth matches and counts obligation/error evidence", () => {
@@ -278,7 +334,7 @@ describe("evaluateBenchmark metrics and frozen evidence", () => {
     const panel = [{ case_id: "case-secret", labels: labels["case-secret"] }];
     const manifest = makeManifest(
       [{ case_id: "case-secret", labels_ref: "labels.json" }],
-      { evidence_class: "external_blind" },
+      externalEvidence(),
     );
     manifest.label_panel_hash = sha256(panel);
     const raw = JSON.stringify(manifest);
@@ -330,6 +386,10 @@ describe("evaluateBenchmark fail-closed prediction and manifest validation", () 
       const item = (request.m1 as { predictions: Array<{ preserve: unknown[] }> }).predictions[0]!;
       item.preserve = [{ anchor_id: "missing-anchor", status: "preserved" }];
     }],
+    ["invalid_preserve_status", (request: EvaluationRequest) => {
+      const item = (request.m1 as { predictions: Array<{ preserve: unknown[] }> }).predictions[0]!;
+      item.preserve = [{ anchor_id: "keep-1", status: "not_preserved" }];
+    }],
     ["dangling_citation_reference", (request: EvaluationRequest) => {
       const item = (request.m1 as { predictions: Array<{ citations: unknown[] }> }).predictions[0]!;
       item.citations = [{ citation_id: "missing-cite", physical_valid: true }];
@@ -368,6 +428,81 @@ describe("evaluateBenchmark fail-closed prediction and manifest validation", () 
     const empty = [negativePrediction("c2")];
     expect(() => evaluateBenchmark(request(external, empty, empty)))
       .toThrow("external_labels_required");
+  });
+});
+
+describe("evaluation hard-negative regressions", () => {
+  it("counts cross-group root merges and fails folding and hard-negative gates", () => {
+    const labels = {
+      ...negativeLabels(),
+      negative_pr: false,
+      expected_findings: ["s1", "s2", "s3", "s4"].map((symptom) => ({
+        truth_id: `t-${symptom}`, rule_id: "rule.a", symptom_id: symptom, target: true,
+      })),
+      expected_root_groups: [["s1", "s2"], ["s3", "s4"]],
+    };
+    const manifest = makeManifest([{ case_id: "c1", labels }]);
+    const m1 = [prediction("c1", {
+      root_cause_groups: [
+        { root_cause_id: "rc1", symptom_ids: ["s1", "s2"] },
+        { root_cause_id: "rc2", symptom_ids: ["s3", "s4"] },
+      ],
+    })];
+    const m2 = [prediction("c1", {
+      root_cause_groups: [{ root_cause_id: "rc1", symptom_ids: ["s1", "s2", "s3", "s4"] }],
+    })];
+    const result = evaluateBenchmark(request(manifest, m1, m2));
+    expect(result.metrics.m2.root_causes).toMatchObject({
+      expected_pairs: 2,
+      correctly_folded_pairs: 2,
+      folding_accuracy: 1,
+      wrong_merges: 4,
+    });
+    expect(result.metrics.m2.hard_negative_failures).toBe(1);
+    expect(result.ablation.gates.fp_and_hard_negative_regression?.acceptable).toBe(false);
+    expect(result.ablation.gates.folding?.acceptable).toBe(false);
+  });
+
+  it("counts erased and missing preserve anchors instead of treating them as preserved", () => {
+    const labels = {
+      ...negativeLabels(),
+      negative_pr: false,
+      preserve_anchors: ["keep-1", "keep-2"],
+    };
+    const manifest = makeManifest([{ case_id: "c1", labels }]);
+    const predictions = [prediction("c1", {
+      preserve: [{ anchor_id: "keep-1", status: "erased" }],
+    })];
+    const result = evaluateBenchmark(request(manifest, predictions, predictions));
+    expect(result.metrics.m2.preserve).toEqual({
+      expected: 2,
+      preserved: 0,
+      missed: 1,
+      erased: 1,
+    });
+    expect(result.metrics.m2.thresholds.channel_3.preserve_zero_loss.status).toBe("fail");
+    expect(result.ablation.gates.preserve?.acceptable).toBe(false);
+  });
+
+  it("counts false and omitted citation results as invalid physical anchors", () => {
+    const labels = {
+      ...negativeLabels(),
+      negative_pr: false,
+      citation_ids: ["cite-1", "cite-2"],
+    };
+    const manifest = makeManifest([{ case_id: "c1", labels }]);
+    const predictions = [prediction("c1", {
+      citations: [{ citation_id: "cite-1", physical_valid: false }],
+    })];
+    const result = evaluateBenchmark(request(manifest, predictions, predictions));
+    expect(result.metrics.m2.citations).toEqual({
+      expected: 2,
+      physically_valid: 0,
+      invalid: 2,
+      physical_validity: 0,
+    });
+    expect(result.metrics.m2.thresholds.channel_3.citation_physical_validity.status).toBe("fail");
+    expect(result.ablation.gates.citations?.acceptable).toBe(false);
   });
 });
 
@@ -449,12 +584,7 @@ describe("evaluateBenchmark paired ablation", () => {
     const cases = [{ case_id: "n1", labels_ref: "labels.json" }];
     const labels = { n1: negativeLabels() };
     const panel = [{ case_id: "n1", labels: labels.n1 }];
-    const manifest = makeManifest(cases, {
-      evidence_class: "external_blind",
-      independent_holdout: true,
-      annotation_development_separated: true,
-      blind_judge: true,
-    });
+    const manifest = makeManifest(cases, externalEvidence());
     manifest.label_panel_hash = sha256(panel);
     const empty = [negativePrediction("n1")];
     const result = evaluateBenchmark({
@@ -467,5 +597,41 @@ describe("evaluateBenchmark paired ablation", () => {
     expect(result.external_evidence_status).toBe("attested");
     expect(result.promotion_eligible).toBe(false);
     expect(result.host_resident_zero_regression.status).toBe("blocked");
+  });
+
+  it("requires and verifies frozen evaluation thresholds for external evidence", () => {
+    const cases = [{ case_id: "n1", labels_ref: "labels.json" }];
+    const labels = { n1: negativeLabels() };
+    const panel = [{ case_id: "n1", labels: labels.n1 }];
+    const missing = makeManifest(cases, externalEvidence());
+    missing.label_panel_hash = sha256(panel);
+    delete (missing as Record<string, unknown>).threshold_set_hash;
+    const empty = [negativePrediction("n1")];
+    expect(() => evaluateBenchmark(externalRequest(missing, empty)))
+      .toThrow("threshold_set_hash_required");
+
+    const mismatched = makeManifest(cases, externalEvidence({ threshold_set_hash: "0".repeat(64) }));
+    mismatched.label_panel_hash = sha256(panel);
+    expect(() => evaluateBenchmark(externalRequest(mismatched, empty)))
+      .toThrow("threshold_set_mismatch");
+
+    const altered = makeManifest(cases, externalEvidence({
+      thresholds: { ...FROZEN_THRESHOLDS, fpr: 0.1 },
+    }));
+    altered.label_panel_hash = sha256(panel);
+    expect(() => evaluateBenchmark(externalRequest(altered, empty)))
+      .toThrow("threshold_set_mismatch");
+  });
+
+  it("forces a single-annotator external panel to calibration-only and blocks promotion", () => {
+    const cases = [{ case_id: "n1", labels_ref: "labels.json" }];
+    const labels = { n1: negativeLabels() };
+    const panel = [{ case_id: "n1", labels: labels.n1 }];
+    const manifest = makeManifest(cases, externalEvidence({ annotator_count: 1 }));
+    manifest.label_panel_hash = sha256(panel);
+    const empty = [negativePrediction("n1")];
+    const result = evaluateBenchmark(externalRequest(manifest, empty));
+    expect(result.external_evidence_status).toBe("non_final_calibration_only");
+    expect(result.promotion_eligible).toBe(false);
   });
 });

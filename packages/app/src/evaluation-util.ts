@@ -30,8 +30,8 @@ export function sha256(value: unknown): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
-export function normalizedHash(value: unknown): string {
-  return requiredString(value, "label_panel_hash_invalid").replace(/^sha256:/, "").toLowerCase();
+export function normalizedHash(value: unknown, code = "label_panel_hash_invalid"): string {
+  return requiredString(value, code).replace(/^sha256:/, "").toLowerCase();
 }
 
 export function ratio(numerator: number, denominator: number): number | null {

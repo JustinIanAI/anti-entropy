@@ -1,4 +1,5 @@
 import { InputError } from "./errors.js";
+import { EVALUATION_THRESHOLDS } from "./evaluation-metrics.js";
 import {
   array, normalizedHash, record, requiredString, sha256, uniqueStrings,
   type UnknownRecord,
@@ -32,9 +33,11 @@ export interface NormalizedManifest {
     canonical_sha256: string;
     evaluation_order_hash: string;
     label_panel_hash: string;
+    threshold_set_hash: string;
+    threshold_set_pre_registered: boolean;
     raw_bytes_observed: boolean;
   };
-  externalEvidenceStatus: "blocked" | "attested";
+  externalEvidenceStatus: "blocked" | "attested" | "non_final_calibration_only";
 }
 
 function revision(value: unknown, variant: string): string {
@@ -166,6 +169,20 @@ export function validateManifest(
   if (evidenceClass === "external_blind" && suppliedLabels === undefined) {
     throw new InputError("external_labels_required", "external_labels_required");
   }
+  const actualThresholdHash = sha256(EVALUATION_THRESHOLDS);
+  const thresholdSetPreRegistered = manifest.threshold_set_hash !== undefined;
+  if (evidenceClass === "external_blind" && !thresholdSetPreRegistered) {
+    throw new InputError("threshold_set_hash_required", "threshold_set_hash_required");
+  }
+  if (manifest.threshold_set_hash !== undefined) {
+    const suppliedThresholdHash = normalizedHash(manifest.threshold_set_hash, "threshold_set_hash_invalid");
+    if (!/^[a-f0-9]{64}$/.test(suppliedThresholdHash) || suppliedThresholdHash !== actualThresholdHash) {
+      throw new InputError("threshold_set_mismatch", "threshold_set_mismatch");
+    }
+  }
+  if (manifest.thresholds !== undefined && sha256(manifest.thresholds) !== actualThresholdHash) {
+    throw new InputError("threshold_set_mismatch", "threshold_set_mismatch");
+  }
   const labelSource = suppliedLabels ?? Object.fromEntries(order.map((id) => [
     id, byId.get(id)!.labels,
   ]));
@@ -192,7 +209,14 @@ export function validateManifest(
     throw new InputError("label_panel_hash_mismatch", "label_panel_hash_mismatch");
   }
   const labels = new Map(order.map((id) => [id, normalizeLabels(labelsById.get(id), id)]));
+  if (manifest.annotator_count !== undefined
+    && (!Number.isInteger(manifest.annotator_count) || (manifest.annotator_count as number) < 1)) {
+    throw new InputError("invalid_annotator_count", "invalid_annotator_count");
+  }
+  const annotatorCount = typeof manifest.annotator_count === "number" ? manifest.annotator_count : null;
+  const singleAnnotatorCalibration = evidenceClass === "external_blind" && annotatorCount === 1;
   const externallyAttested = evidenceClass === "external_blind"
+    && annotatorCount !== null && annotatorCount >= 2
     && attested(manifest.independent_holdout)
     && attested(manifest.annotation_development_separated)
     && attested(manifest.blind_judge);
@@ -207,8 +231,12 @@ export function validateManifest(
       canonical_sha256: sha256(manifest),
       evaluation_order_hash: sha256(order),
       label_panel_hash: expectedLabelHash,
+      threshold_set_hash: actualThresholdHash,
+      threshold_set_pre_registered: thresholdSetPreRegistered,
       raw_bytes_observed: raw !== undefined,
     },
-    externalEvidenceStatus: externallyAttested ? "attested" : "blocked",
+    externalEvidenceStatus: singleAnnotatorCalibration
+      ? "non_final_calibration_only"
+      : externallyAttested ? "attested" : "blocked",
   };
 }

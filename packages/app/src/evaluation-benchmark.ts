@@ -1,6 +1,6 @@
 import { compareVariants } from "./evaluation-ablation.js";
 import { validateManifest } from "./evaluation-manifest.js";
-import { calculateMetrics, METRIC_DEFINITIONS, OBLIGATION_LIMIT_BYTES, THRESHOLDS } from "./evaluation-metrics.js";
+import { calculateMetrics, EVALUATION_THRESHOLDS, METRIC_DEFINITIONS } from "./evaluation-metrics.js";
 import { validatePredictions } from "./evaluation-predictions.js";
 import type { BenchmarkReport, EvaluationRequest } from "./evaluation-types.js";
 
@@ -40,13 +40,14 @@ export function evaluateBenchmark(request: EvaluationRequest): BenchmarkReport {
     evaluation_order: manifest.order,
     metrics: { m1: m1.metrics, m2: m2.metrics },
     ablation,
-    thresholds: {
-      ...THRESHOLDS,
-      fpr_zero_event_min_n: 59,
-      obligation_limit_bytes: OBLIGATION_LIMIT_BYTES,
-    },
+    thresholds: { ...EVALUATION_THRESHOLDS },
     metric_definitions: METRIC_DEFINITIONS,
     external_evidence_status: manifest.externalEvidenceStatus,
+    rework_accounting: {
+      evidence_mode: "historical_replay",
+      actual_rework_avoided: 0,
+      live_pilot_net_benefit: "unmeasured",
+    },
     promotion_eligible: promotionEligible,
     recommendation: ablation.decision === "promote_candidate" && !externalAttested
       ? "keep_level_b_off_external_independent_blind_evidence_blocked"

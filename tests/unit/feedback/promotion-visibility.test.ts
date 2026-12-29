@@ -37,6 +37,7 @@ function evidence(overrides: Record<string, any> = {}) {
       independent_holdout: true,
       annotation_development_separated: true,
       blind_judge: true,
+      annotator_count: 2,
     },
     metrics: {
       finding_precision: 0.95,
@@ -68,8 +69,14 @@ describe("rule promotion evidence gates", () => {
       attestations: { independent_holdout: true, annotation_development_separated: false, blind_judge: true },
     })).reason).toBe("annotation_development_separated_attestation_required");
     expect(decide(evidence({
-      attestations: { independent_holdout: false, annotation_development_separated: true, blind_judge: true },
+      attestations: { independent_holdout: false, annotation_development_separated: true, blind_judge: true, annotator_count: 2 },
     })).reason).toBe("independent_holdout_attestation_required");
+    expect(decide(evidence({
+      attestations: { independent_holdout: true, annotation_development_separated: true, blind_judge: true, annotator_count: 1 },
+    })).reason).toBe("non_final_calibration_only");
+    expect(decide(evidence({
+      attestations: { independent_holdout: true, annotation_development_separated: true, blind_judge: true },
+    })).reason).toBe("annotator_count_required");
   });
 
   it("enforces empirical precision, PR precision, strict FPR and the zero-event upper bound", () => {

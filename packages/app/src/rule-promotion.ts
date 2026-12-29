@@ -87,6 +87,10 @@ export function evaluateRulePromotion(request: { ruleId: string; evidence: unkno
     return reason(base, "annotation_development_separated_attestation_required");
   }
   if (attestations.blind_judge !== true) return reason(base, "blind_judge_attestation_required");
+  if (attestations.annotator_count === 1) return reason(base, "non_final_calibration_only");
+  if (!Number.isInteger(attestations.annotator_count) || (attestations.annotator_count as number) < 2) {
+    return reason(base, "annotator_count_required");
+  }
   const shadow = evidence.shadow && typeof evidence.shadow === "object"
     ? evidence.shadow as Record<string, unknown> : {};
   if (shadow.evidence_class !== "real_shadow"
