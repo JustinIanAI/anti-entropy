@@ -30,7 +30,8 @@ export function buildConvergenceDigest(input: unknown, options: DigestBuildOptio
   if (rawEntries.length === 0) return unavailable("no_data", range, minOccurrences);
 
   const { selected, exclusions } = selectEligibleEntries(rawEntries, range);
-  const { groups, evidence } = aggregateEvidence(selected, minOccurrences);
+  const { groups, evidence, exclusions: rootExclusions } = aggregateEvidence(selected, minOccurrences);
+  exclusions.push(...rootExclusions);
   exclusions.sort(compareExclusions);
   const base = {
     schema_version: "seg_convergence_digest_v1" as const,

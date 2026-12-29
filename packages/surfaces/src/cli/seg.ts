@@ -26,6 +26,16 @@ async function main(): Promise<number> {
   const [command, subcommand] = parsed.positionals;
   const strict = parsed.values["strict-self-check"] || parsed.values.strict;
   try {
+    if (command === "rule" && subcommand === "feedback") {
+      const { runRuleFeedback } = await import("./rule-command.js");
+      return runRuleFeedback(parsed.values);
+    }
+
+    if (command === "rule" && subcommand === "promote") {
+      const { runRulePromotion } = await import("./rule-command.js");
+      return runRulePromotion(parsed.values);
+    }
+
     if (command === "rule" && subcommand === "demote") {
       if (!parsed.values.rule || parsed.values.reason === undefined) {
         throw new UsageError("rule demote requires --rule and --reason");
@@ -99,7 +109,7 @@ async function main(): Promise<number> {
       },
     };
     process.stdout.write(`${stableStringify(output)}\n`);
-    return strict ? 1 : 0;
+    return strict || (command === "rule" && subcommand !== "demote") ? 1 : 0;
   }
 }
 

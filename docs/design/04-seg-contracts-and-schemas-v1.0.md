@@ -205,7 +205,8 @@ module_ratchet:
     { "$ref": "#/$defs/seg_upstream_catalog_v1" },
     { "$ref": "#/$defs/seg_llm_adjudication_v1" },
     { "$ref": "#/$defs/seg_citation_check_v1" },
-    { "$ref": "#/$defs/seg_preflight_result_v1" }
+    { "$ref": "#/$defs/seg_preflight_result_v1" },
+    { "$ref": "#/$defs/seg_rule_feedback_v1" }
   ],
   "$defs": {
     "nonEmptyString": { "type": "string", "minLength": 1 },
@@ -742,6 +743,42 @@ module_ratchet:
         }
       }
     },
+    "seg_rule_feedback_v1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "entries"],
+      "properties": {
+        "schema_version": { "const": "seg_rule_feedback_v1" },
+        "as_of": { "type": "string", "format": "date-time" },
+        "window_days": { "type": "integer", "minimum": 1, "maximum": 3650 },
+        "window": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["start", "end"],
+          "properties": {
+            "start": { "type": "string", "format": "date-time" },
+            "end": { "type": "string", "format": "date-time" }
+          }
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["event_id", "repository", "pr_number", "root_cause_id", "rule_id", "verdict", "observed_at"],
+            "properties": {
+              "event_id": { "$ref": "#/$defs/nonEmptyString" },
+              "repository": { "$ref": "#/$defs/nonEmptyString" },
+              "pr_number": { "type": "integer", "minimum": 1 },
+              "root_cause_id": { "$ref": "#/$defs/nonEmptyString" },
+              "rule_id": { "$ref": "#/$defs/nonEmptyString" },
+              "verdict": { "enum": ["upheld", "overturned", "accepted", "rejected"] },
+              "observed_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    },
     "citationLocator": {
       "type": "object",
       "additionalProperties": false,
@@ -1049,7 +1086,11 @@ seg self-test --strict-self-check
 
 # 7. 紧急降级：仅写入 <git-common-dir>/seg/rule-overrides.json，下一次调用生效
 seg rule demote --rule <rule-id> --reason <text> --format json
+seg rule feedback --input <feedback.json> [--report <frozen-report.json>] [--apply] [--as-of <RFC3339>] [--window-days <N>] [--cwd <dir>] --format json
+seg rule promote --rule <rule-id> --evidence <evidence.json> [--cwd <dir>] --format json
 ```
+
+`rule feedback` 默认仅 dry-run；只有显式 `--apply` 才写入 common-dir override。窗口为 `[start,end]`，默认截至当前时刻的 30 天；event_id 先去重，同 PR+root_cause+rule 以窗口内最新 observed_at 裁决，同时间冲突 fail-closed。推翻率严格大于 `0.15` 才写入 `enabled:false, lifecycle:"shadow"`。`rule promote` 只接受通过外部证据门的输入，不因命令调用本身晋升。
 
 ### 3.2 3 个 `<= 400 B` 超薄 Skill 模板（常驻描述合计 `293 B`）
 

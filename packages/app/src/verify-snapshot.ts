@@ -1,5 +1,4 @@
 import {
-  RULES,
   executeVerifyTree,
   runDetectorSafely,
   validateReportSemantics,
@@ -7,11 +6,7 @@ import {
   type Finding,
   type VerifyTreeNode,
 } from "@seg/core";
-import {
-  readVerificationCache,
-  runGit,
-  writeVerificationCache,
-} from "@seg/infra";
+import { readVerificationCache, runGit, writeVerificationCache } from "@seg/infra";
 import { analyzeArchitecture } from "./analyze-architecture.js";
 import { analyzeAstQuality } from "./analyze-ast-quality.js";
 import type { AstQualityAnalysis, AstQualityOptions } from "./ast-types.js";
@@ -26,7 +21,8 @@ import {
   type ReportReasoningInput,
 } from "./report-assembler.js";
 import type { TrustedConfig } from "./trusted-config.js";
-import { createVerificationCacheKey, createVerificationInputHash } from "./verification-cache-key.js";
+import { createVerificationInputHash } from "./verification-cache-key.js";
+import { createVerificationRuleState } from "./verification-rule-state.js";
 import type { SnapshotBinding } from "@seg/core";
 import { cacheSafeReport, withLiveCompleteness } from "./volatile-completeness.js";
 
@@ -110,8 +106,9 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       reasoning: reasoning ?? null,
     },
   });
-  const ruleVersions = Object.fromEntries(RULES.map((rule) => [rule.id, rule.version]));
-  const cacheKey = createVerificationCacheKey({ snapshot, inputHash, targetOid, config, ruleVersions });
+  const { ruleOverrides, cacheKey } = createVerificationRuleState(request.cwd, {
+    snapshot, inputHash, targetOid, config,
+  });
   let cacheIssues: string[] = [];
 
   if (cacheEnabled) {
@@ -146,6 +143,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       mode: request.mode,
       reasoning,
       budgets: config.budgets,
+      ruleOverrides,
     });
   }
 
@@ -277,6 +275,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       graph: reasoning?.graph ?? architecture?.graph,
     },
     budgets: config.budgets,
+    ruleOverrides,
   });
   const report = buildReport([]);
 

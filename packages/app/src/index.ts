@@ -36,5 +36,8 @@ export * from "./analyze-diff.js";
 export * from "@seg/app/errors";
 export * from "./formal-timing.js";
 export * from "./rules/demote.js";
+export * from "./rule-feedback.js";
+export * from "./rule-feedback-apply.js";
+export * from "./rule-promotion.js";
 export * from "./snapshot.js";
 export * from "./trusted-config.js";

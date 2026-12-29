@@ -10,6 +10,9 @@ Commands:
   digest build [--input <queue.json|entries.json>] [--format json|markdown] [--since <RFC3339|14d|24h>] [--as-of <RFC3339>] [--min-occurrences <N>]
   plugin install --target <dir> [--host generic|claude|codex] [--with-git-hooks]
   rule demote --rule <id> --reason <text> [--format json]
+  rule feedback --input <file> [--report <report.json>] [--apply] [--as-of <RFC3339>] [--window-days <N>] [--cwd <dir>] [--format json]
+    (default: dry-run; --apply writes <git-common-dir>/seg/rule-overrides.json)
+  rule promote --rule <id> --evidence <file> [--cwd <dir>] [--format json]
   self-test [--strict-self-check]
   review (alias for review-lens)
   --version
@@ -27,6 +30,10 @@ export function parseCliOptions(argv: string[]) {
       format: { type: "string", default: "json" },
       snapshot: { type: "string" },
       input: { type: "string" },
+      report: { type: "string" },
+      evidence: { type: "string" },
+      apply: { type: "boolean", default: false },
+      "window-days": { type: "string" },
       queue: { type: "string" },
       config: { type: "string" },
       target: { type: "string" },

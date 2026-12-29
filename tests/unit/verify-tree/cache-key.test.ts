@@ -22,7 +22,7 @@ const request = {
 
 describe("verification cache identity", () => {
   it("is deterministic and changes for snapshot, input, config or rule-version changes", () => {
-    expect(VERIFICATION_CACHE_KEY_VERSION).toBe("seg_verify_cache_v5");
+    expect(VERIFICATION_CACHE_KEY_VERSION).toBe("seg_verify_cache_v6");
     const key = createVerificationCacheKey(request);
     expect(key).toMatch(/^[a-f0-9]{64}$/);
     expect(createVerificationCacheKey({ ...request })).toBe(key);
@@ -36,6 +36,10 @@ describe("verification cache identity", () => {
     expect(createVerificationCacheKey({
       ...request,
       ruleVersions: { "arch.forbidden-layer-import": "1.0.1" },
+    })).not.toBe(key);
+    expect(createVerificationCacheKey({
+      ...request,
+      ruleOverrides: { "arch.forbidden-layer-import": { enabled: false, lifecycle: "shadow" } },
     })).not.toBe(key);
   });
 

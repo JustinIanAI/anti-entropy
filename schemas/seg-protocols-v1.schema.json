@@ -22,6 +22,9 @@
     },
     {
       "$ref": "#/$defs/seg_preflight_result_v1"
+    },
+    {
+      "$ref": "#/$defs/seg_rule_feedback_v1"
     }
   ],
   "$defs": {
@@ -1601,6 +1604,92 @@
               },
               "summary": {
                 "$ref": "#/$defs/nonEmptyString"
+              }
+            }
+          }
+        }
+      }
+    },
+    "seg_rule_feedback_v1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "entries"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "seg_rule_feedback_v1"
+        },
+        "as_of": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "window_days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3650
+        },
+        "window": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start",
+            "end"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "end": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_id",
+              "repository",
+              "pr_number",
+              "root_cause_id",
+              "rule_id",
+              "verdict",
+              "observed_at"
+            ],
+            "properties": {
+              "event_id": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "repository": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "pr_number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "root_cause_id": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "rule_id": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "verdict": {
+                "enum": [
+                  "upheld",
+                  "overturned",
+                  "accepted",
+                  "rejected"
+                ]
+              },
+              "observed_at": {
+                "type": "string",
+                "format": "date-time"
               }
             }
           }

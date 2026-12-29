@@ -3,6 +3,7 @@ import type { EvaluationReport, EvidenceAnchor, RootCause } from "@seg/core";
 export interface ReviewCommentProjection {
   root_causes: RootCause[];
   omitted_root_cause_ids: string[];
+  omitted_root_causes: Array<{ root_cause_id: string; reason: "rule_not_advisory" | "comment_limit" }>;
   markdown: string;
 }
 
@@ -47,8 +48,20 @@ export function projectReviewComment(
       SEVERITY_ORDER[left.cause.severity] - SEVERITY_ORDER[right.cause.severity]
       || left.index - right.index)
     .map(({ cause }) => cause);
-  const selected = ordered.slice(0, limit);
-  const omitted = ordered.slice(limit).map((cause) => cause.root_cause_id);
+  const advisory = ordered.filter((cause) => {
+    const findingIds = new Set(cause.symptom_finding_ids);
+    return report.findings.some((finding) =>
+      findingIds.has(finding.finding_id) && finding.rule_lifecycle === "advisory_review");
+  });
+  const selected = advisory.slice(0, limit);
+  const selectedIds = new Set(selected.map((cause) => cause.root_cause_id));
+  const omittedDetails = ordered
+    .filter((cause) => !selectedIds.has(cause.root_cause_id))
+    .map((cause) => ({
+      root_cause_id: cause.root_cause_id,
+      reason: (advisory.includes(cause) ? "comment_limit" : "rule_not_advisory") as "comment_limit" | "rule_not_advisory",
+    }));
+  const omitted = omittedDetails.map((item) => item.root_cause_id);
   const lines = [
     "## 反熵增根因收敛建议",
     "",
@@ -93,12 +106,14 @@ export function projectReviewComment(
     lines.push("完整 findings 与 evidence 仍保留在 JSON 报告中。");
   }
   if (omitted.length > 0) {
-    lines.push("", `其余 ${omitted.length} 条根因未在评论展开：${omitted.map((id) => `\`${id}\``).join(", ")}`);
+    const summaries = omittedDetails.map((item) => `\`${item.root_cause_id}\`(${item.reason})`);
+    lines.push("", `其余 ${omitted.length} 条根因未在评论展开：${summaries.join(", ")}`);
     lines.push("完整 findings、evidence 与根因仍保留在 JSON 报告中。");
   }
   return {
     root_causes: structuredClone(selected),
     omitted_root_cause_ids: omitted,
+    omitted_root_causes: omittedDetails,
     markdown: lines.join("\n"),
   };
 }

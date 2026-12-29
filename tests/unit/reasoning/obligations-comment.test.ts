@@ -76,7 +76,7 @@ function root(id: string, severity: RootCause["severity"]): RootCause {
     severity,
     title: id,
     causal_explanation: "deterministic test cause",
-    symptom_finding_ids: [],
+    symptom_finding_ids: [`F-${id}`],
     remediation_blueprint: {
       canonical_target: "missing-owner:test",
       strategy_summary: "converge later",
@@ -166,6 +166,12 @@ describe("read-only review comment projection", () => {
   it("returns at most three stable severity-sorted roots without truncating the full report", () => {
     const report = baseReport();
     report.root_causes = [root("RC-LOW", "S2"), root("RC-HIGH", "S0"), root("RC-MED", "S1"), root("RC-LOW-2", "S2")];
+    report.findings = report.root_causes.map((cause) => ({
+      finding_id: cause.symptom_finding_ids[0],
+      rule_id: "test.advisory-rule",
+      rule_lifecycle: "advisory_review",
+      evidence: [],
+    }) as EvaluationReport["findings"][number]);
     const before = structuredClone(report);
 
     const projection = projectReviewComment(report);

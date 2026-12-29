@@ -28,6 +28,7 @@ export interface DigestExclusion {
     | "outside_since"
     | "duplicate_revision"
     | "superseded_revision"
+    | "rule_not_promoted"
     | "missing_root_cause_evidence";
   detail?: string;
 }

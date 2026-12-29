@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { stableStringify, type SnapshotBinding } from "@seg/core";
 
-export const VERIFICATION_CACHE_KEY_VERSION = "seg_verify_cache_v5";
+export const VERIFICATION_CACHE_KEY_VERSION = "seg_verify_cache_v6";
 
 export interface VerificationCacheKeyInput {
   snapshot: SnapshotBinding;
@@ -9,6 +9,7 @@ export interface VerificationCacheKeyInput {
   targetOid?: string;
   config: unknown;
   ruleVersions: Readonly<Record<string, string>>;
+  ruleOverrides?: unknown;
 }
 
 function sha256(value: unknown): string {
@@ -39,5 +40,6 @@ export function createVerificationCacheKey(input: VerificationCacheKeyInput): st
     effective_target_oid: input.targetOid ?? null,
     config: input.config,
     rule_versions: input.ruleVersions,
+    rule_overrides: input.ruleOverrides ?? {},
   });
 }

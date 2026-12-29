@@ -5,6 +5,7 @@ import {
   type EvaluationReport,
   type ExecutionRecord,
   type Finding,
+  type RuleOverride,
   type SnapshotBinding,
 } from "@seg/core";
 import type { ArchitectureAnalysis } from "./architecture-types.js";
@@ -48,6 +49,7 @@ export interface AssembleEvaluationReportRequest {
   requiredNodeIds?: readonly string[];
   reasoning?: ReportReasoningInput;
   budgets?: BudgetsConfig;
+  ruleOverrides?: Readonly<Record<string, RuleOverride>>;
 }
 
 const BUCKET_KEYS = [
@@ -152,19 +154,24 @@ export function assembleEvaluationReport(
 
   const buckets = request.diff?.diff_buckets ?? emptyBuckets();
   const reasoning = request.reasoning;
-  const neverCutViolation = reasoning?.neverCutViolation
-    || [
-      ...(request.diff?.findings ?? []),
-      ...(request.architecture?.findings ?? []),
-      ...(request.findings ?? []),
-    ].some((finding) => finding.rule_id === "gov.never-cut-assertion-removed");
+  const overrides = request.ruleOverrides ?? {};
+  const ruleEnabled = (ruleId: string) => overrides[ruleId]?.enabled !== false;
+  const rawFindings = [
+    ...(request.diff?.findings ?? []),
+    ...(request.architecture?.findings ?? []),
+    ...(request.findings ?? []),
+  ].filter((finding) => ruleEnabled(finding.rule_id));
+  const neverCutViolation = ruleEnabled("gov.never-cut-assertion-removed") && (
+    reasoning?.neverCutViolation
+    || rawFindings.some((finding) => finding.rule_id === "gov.never-cut-assertion-removed")
+  );
   const assessment = assessScope({
     buckets,
     ...(reasoning ?? {}),
     neverCutViolation,
     budgets: request.budgets ?? reasoning?.budgets,
   });
-  const scopeFinding = assessment.drift
+  const scopeFinding = assessment.drift && ruleEnabled("budget.pr-scope-circuit-breaker")
     ? createScopeDriftFinding({
         revision: request.snapshot.target_content_oid
           ?? request.snapshot.diff_base_oid
@@ -201,11 +208,14 @@ export function assembleEvaluationReport(
 
   const findingsById = new Map<string, Finding>();
   for (const finding of [
-    ...(request.diff?.findings ?? []),
-    ...(request.architecture?.findings ?? []),
-    ...(request.findings ?? []),
+    ...rawFindings,
     ...(scopeFinding ? [scopeFinding] : []),
-  ]) findingsById.set(finding.finding_id, finding);
+  ]) {
+    const override = overrides[finding.rule_id];
+    findingsById.set(finding.finding_id, override?.enabled
+      ? { ...finding, rule_lifecycle: override.lifecycle }
+      : finding);
+  }
   const orderedFindings = [...findingsById.values()].sort((left, right) =>
     left.finding_id.localeCompare(right.finding_id));
   const folded = foldRootCauses({

@@ -57,6 +57,43 @@ describe("report reasoning integration", () => {
     expectValidEvaluationReport(report);
   });
 
+  it("honors disabled scope and never-cut rules before folding and foundation exemption", () => {
+    const suppressedScope = assembleEvaluationReport({
+      snapshot,
+      records,
+      diff: { diff_buckets: buckets, findings: [] },
+      architecture,
+      completeness: { lang_level_a: "full", open_pr_queue: "full" },
+      reasoning: { commits: 31 },
+      ruleOverrides: {
+        "budget.pr-scope-circuit-breaker": { enabled: false, lifecycle: "shadow", reason: "retreat" },
+      },
+    });
+    expect(suppressedScope.findings).toEqual([]);
+    expect(suppressedScope.root_causes).toEqual([]);
+
+    const exemptedNeverCut = assembleEvaluationReport({
+      snapshot,
+      records,
+      diff: { diff_buckets: buckets, findings: [] },
+      architecture,
+      completeness: { lang_level_a: "full", open_pr_queue: "full" },
+      reasoning: {
+        commits: 31,
+        callerFilesMigrated: 12,
+        netBoilerplateReduction: 5_000,
+        deletedOldModules: ["old/a.ts", "old/b.ts"],
+        neverCutViolation: true,
+      },
+      ruleOverrides: {
+        "gov.never-cut-assertion-removed": { enabled: false, lifecycle: "shadow", reason: "retreat" },
+      },
+    });
+    expect(exemptedNeverCut.foundation_exemption_applied).toBe(true);
+    expect(exemptedNeverCut.findings).toEqual([]);
+    expect(exemptedNeverCut.root_causes).toEqual([]);
+  });
+
   it("sets the foundation flag and keeps a converged large deletion free of scope findings", () => {
     const report = assembleEvaluationReport({
       snapshot,

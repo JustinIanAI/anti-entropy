@@ -8,6 +8,7 @@ import {
 } from "./digest-stable.js";
 import type {
   DigestEvidence,
+  DigestExclusion,
   DigestGroup,
   DigestImpact,
   EligibleDigestEntry,
@@ -34,10 +35,26 @@ interface GroupAccumulator {
 export function aggregateEvidence(
   entries: EligibleDigestEntry[],
   minOccurrences: number,
-): { groups: DigestGroup[]; evidence: DigestEvidence[] } {
+): { groups: DigestGroup[]; evidence: DigestEvidence[]; exclusions: DigestExclusion[] } {
   const accumulators = new Map<string, GroupAccumulator>();
+  const exclusions: DigestExclusion[] = [];
   for (const entry of entries) {
     for (const rootCause of entry.report.root_causes) {
+      const findingIds = sortedStrings(rootCause.symptom_finding_ids);
+      const promoted = entry.report.findings.some((finding) =>
+        findingIds.includes(finding.finding_id) && finding.rule_lifecycle === "convergence_digest");
+      if (!promoted) {
+        exclusions.push({
+          repository: entry.repository,
+          pr_number: entry.prNumber,
+          ...(entry.headOid ? { head_oid: entry.headOid } : {}),
+          target_content_oid: entry.targetOid,
+          captured_at: entry.capturedAt,
+          reason: "rule_not_promoted",
+          detail: rootCause.root_cause_id,
+        });
+        continue;
+      }
       const phenomenon = normalizeIdentityText(rootCause.commercial_playbook_slot.phenomenon_signature);
       const target = normalizeCanonicalTarget(rootCause.remediation_blueprint.canonical_target);
       const playbook = rootCause.commercial_playbook_slot.playbook_id.trim();
@@ -45,7 +62,6 @@ export function aggregateEvidence(
       const identity = { phenomenon, target, playbook, category };
       const groupKey = digestHash(Object.values(identity));
       const accumulator = accumulators.get(groupKey) ?? { identity, evidence: [], blueprints: [] };
-      const findingIds = sortedStrings(rootCause.symptom_finding_ids);
       const impact = summarizeImpact(entry.report, findingIds);
       const evidenceId = digestHash([
         groupKey, entry.repository, entry.prNumber, entry.headOid ?? "", entry.targetOid, rootCause.root_cause_id,
@@ -107,7 +123,7 @@ export function aggregateEvidence(
     || compareText(left.playbook_id, right.playbook_id)
     || compareText(left.category, right.category));
 
-  return { groups, evidence: allEvidence };
+  return { groups, evidence: allEvidence, exclusions };
 }
 
 function accumulatorKey(accumulator: GroupAccumulator): string {

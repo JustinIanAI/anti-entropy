@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { RuleOverride } from "@seg/core";
+import { stableStringify, type RuleOverride } from "@seg/core";
 import { resolveGitCommonDir } from "../git/common-dir.js";
 
 interface OverrideFile {
@@ -42,6 +42,7 @@ export function readRuleOverrides(cwd: string): Record<string, RuleOverride> {
 
 export function writeRuleOverride(cwd: string, ruleId: string, override: RuleOverride): Record<string, RuleOverride> {
   const overrides = readRuleOverrides(cwd);
+  if (stableStringify(overrides[ruleId] ?? null) === stableStringify(override)) return overrides;
   overrides[ruleId] = override;
   const sorted = Object.fromEntries(Object.entries(overrides).sort(([left], [right]) => left.localeCompare(right)));
   const path = ruleOverridePath(cwd);

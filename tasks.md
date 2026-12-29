@@ -68,9 +68,9 @@
 - [ ] T20 盲法消融、性能复核与 M2 准出
   - 验证：374/374 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；manifest/顺序/标签哈希、预测完整性、TP/FP/FPR/folding/preserve/citation/P95/token 与 M1/M2 paired 消融覆盖；实测 formal 9.997ms、warm 45.231ms、preflight service 98.478ms、queue P95 6.114ms；合成样本 promotion_eligible=false，Level-B 保持默认 off
   - 状态：⏸ 离线 harness/性能完成；真实仓外独立留出、标注研发分离、维护者盲评、宿主常驻零降分及 M2 净增益外部证据阻塞，未按完成勾选
-- [ ] T21 规则反馈窗口、晋升和一分钟降级
-  - 验证：>15% 自动 shadow、边界/去重/过期/坏输入、其他规则不受影响
-  - 状态：⏳
+- [x] T21 规则反馈窗口、晋升和一分钟降级
+  - 验证：393/393 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；event/PR-root-rule 去重、30 天窗口与 15% 严格边界、4/20 降级、幂等 apply、common-dir override 接入和缓存隔离；新 CLI 进程即时生效且工作树不变；三通道晋升证据拒绝合成/不足指标，PR/digest 按 lifecycle 过滤，无真实晋升
+  - 状态：✅
 - [ ] T22 高频现象指纹与只读 Playbook 目录
   - 验证：稳定指纹、槽位 Schema、通用蓝图、无私密样本数据
   - 状态：⏳

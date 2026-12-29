@@ -102,7 +102,7 @@ export function makeDigestReport(options: DigestReportOptions): EvaluationReport
       fingerprint: "seg-fp1-8b3d41e9a02c771f",
       rule_id: ruleId,
       rule_version: "1.0.0",
-      rule_lifecycle: "advisory_review",
+      rule_lifecycle: "convergence_digest",
       tree_level: "L2",
       folded_into_root_cause_id: rootCauseId,
       category,
