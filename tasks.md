@@ -75,5 +75,7 @@
   - 验证：400/400 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；14 个通用条目显式覆盖 24 条规则，未知现象稳定回退；跨 PR/不同 target 指纹一致，preserve 合并且槽位符合协议；`playbook list/show` 构建后 CLI 通过，无网络、改码或样本私密数据
   - 状态：✅
 - [ ] T23 Q1–Q6、Cohort A–D 与最终发布验收
-  - 验证：全量工程证据；真实 Shadow、人工盲评、独立留出与观察窗口单独签署
-  - 状态：⏳
+  - 验证：405/405 通过（5 个真实回放默认 skip），显式固定 revision 回放 5/5 通过；`q:m0` 的 Q1–Q6 离线套件全绿，typecheck/build/schema/skills/arch/self-test/diff-check 通过；139 文件、14810 LOC、最大 299 行；formal/warm/cold CLI 与 queue benchmark 通过，最终 preflight service/dist CLI P95 为 42.935/143.469ms；补齐 claude/codex/antigravity/cursor/generic 五宿主显式 target 安装测试
+  - Q1–Q6 边界：Q1 仅离线破坏输入和固定样本，真实维护者盲评未签署；Q2 合成七文件波通过，#12345–#12361 等真实克隆簇未全量回放；Q3 形式化反例与 preserve 测试通过，真实人工依赖图未标注；Q4 灰区/10KB/未知错误和报告校验通过，连续两个观察窗 `<10%` 业务阻塞及零事故无运营证据；Q5 #11639 可回放但因缺少调用方迁移/删减指标未获豁免，#11602 等 cohort 未完成；Q6 缓存/降级/五宿主离线通过，真实 50 PR、跨机缓存、宿主常驻零降分和净节省未测量
+  - Cohort A–D：A 已验证 #12359/#12462/#12343 的确定性 diff/hunk/symbol，真实七克隆与 preserve ground truth 不足；B #11639/#56 等可回放，#124/#136 固定对象仍 UNAVAILABLE，盲评未完成；C #83/#62/#131 入口分母可读取但存在 not_measured，不能声称完整 clean；D #235 真实仓测试及离线依赖波通过，workflow 实际关闭/异常隔离/目标仓联调未执行
+  - 状态：⏸ 工程实现与本地验收完成；真实 Shadow、人工盲评、独立留出、50 PR 队列、两个观察窗、实际 rework 净节省及 Cohort A–D 运营签署外部阻塞。Node 22.22.0 下载无输出已停止，该固定版本仍待 CI 实跑；本机 Node 26.3.0 验证。主机争用期间 dist preflight 曾两次超过 200ms，空闲后最终 P95 143.469ms，需在固定 CI 环境复核

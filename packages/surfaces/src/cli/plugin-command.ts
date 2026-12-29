@@ -58,7 +58,7 @@ export function runPluginInstall(parsed: ParsedCli): {
   const values = parsed.values;
   if (!values.target) throw new UsageError("plugin install requires --target <directory>");
   const host = values.host ?? "generic";
-  if (!["generic", "claude", "codex"].includes(host)) {
+  if (!["generic", "claude", "codex", "antigravity", "cursor"].includes(host)) {
     throw new UsageError(`unsupported --host: ${host}`);
   }
   const cwd = values.cwd ?? process.cwd();

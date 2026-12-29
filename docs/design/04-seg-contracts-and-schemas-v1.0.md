@@ -1081,7 +1081,7 @@ seg queue inspect [--as-of <iso-utc>] --format json
 seg digest build [--since 14d] --format markdown
 
 # 6. 一键安装多宿主插件壳（超薄 Skills + 非阻塞 Git Hooks）与引擎严格自测
-seg plugin install --host <claude|codex|antigravity|cursor|generic> [--with-git-hooks]
+seg plugin install --target <dir> --host <claude|codex|antigravity|cursor|generic> [--with-git-hooks]
 seg self-test --strict-self-check
 
 # 7. 紧急降级：仅写入 <git-common-dir>/seg/rule-overrides.json，下一次调用生效

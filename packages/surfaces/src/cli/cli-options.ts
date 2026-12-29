@@ -8,7 +8,7 @@ Commands:
   verify-citations --input <verdict.json|-> --snapshot <report|snapshot.json> [--pr <N>] [--strict]
   queue inspect [--input <queue.json>|--github [--repo <owner/name>] [--worktrees]] [--as-of <RFC3339>]
   digest build [--input <queue.json|entries.json>] [--format json|markdown] [--since <RFC3339|14d|24h>] [--as-of <RFC3339>] [--min-occurrences <N>]
-  plugin install --target <dir> [--host generic|claude|codex] [--with-git-hooks]
+  plugin install --target <dir> [--host generic|claude|codex|antigravity|cursor] [--with-git-hooks]
   rule demote --rule <id> --reason <text> [--format json]
   rule feedback --input <file> [--report <report.json>] [--apply] [--as-of <RFC3339>] [--window-days <N>] [--cwd <dir>] [--format json]
     (default: dry-run; --apply writes <git-common-dir>/seg/rule-overrides.json)

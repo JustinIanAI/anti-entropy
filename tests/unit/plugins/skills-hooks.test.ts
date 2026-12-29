@@ -68,6 +68,20 @@ describe("generated skill assets and local plugin install", () => {
     expect(check.status, check.stdout + check.stderr).toBe(0);
   });
 
+  it.each(["claude", "codex", "antigravity", "cursor", "generic"] as const)(
+    "supports the documented %s host with the same explicit target contract",
+    (host) => {
+      const cwd = sandbox();
+      const target = join(cwd, `target-${host}`);
+      const result = run(["plugin", "install", "--host", host, "--target", target], cwd);
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      expect(JSON.parse(result.stdout)).toMatchObject({ host, status: "installed", changed: true });
+      for (const skill of documentedSkills()) {
+        expect(readFileSync(join(target, "skills", skill.name, "SKILL.md"), "utf8")).toBe(skill.body);
+      }
+    },
+  );
+
   it("installs local skills idempotently into an explicit target without network access", () => {
     const cwd = sandbox();
     const target = join(cwd, "explicit-target");
