@@ -67,6 +67,12 @@ describe("queue inspect GitHub source", () => {
     const ifNoneMatch: Array<string | undefined> = [];
     const server = createServer((request, response) => {
       ifNoneMatch.push(request.headers["if-none-match"] as string | undefined);
+      const page = new URL(request.url ?? "/", "http://localhost").searchParams.get("page");
+      if (page === "2") {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end("[]");
+        return;
+      }
       if (request.headers["if-none-match"]) {
         response.writeHead(304, { etag: '"queue-v1"' });
         response.end();
@@ -107,7 +113,7 @@ describe("queue inspect GitHub source", () => {
         as_of: "2026-12-29T05:00:00.000Z",
       });
       expect(second.snapshot_id).not.toBe(first.snapshot_id);
-      expect(ifNoneMatch).toEqual([undefined, '"queue-v1"']);
+      expect(ifNoneMatch).toEqual([undefined, '"queue-v1"', undefined]);
     } finally {
       await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
     }

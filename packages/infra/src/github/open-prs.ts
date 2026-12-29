@@ -8,12 +8,20 @@ interface GitHubPull {
   base?: { sha?: string; ref?: string };
 }
 
+export interface GitHubCachedPage {
+  url: string;
+  etag?: string;
+  changes: CollectedChange[];
+  next_url: string | null;
+}
+
 export interface GitHubCacheEntry {
   repository: string;
   request: string;
   as_of: string;
   etag?: string;
   page_count?: number;
+  pages?: GitHubCachedPage[];
   changes: CollectedChange[];
 }
 
@@ -32,9 +40,7 @@ export interface GitHubQueueOptions {
   apiBaseUrl?: string;
 }
 
-export interface GitHubQueueResult extends SourceCollection {
-  not_modified?: boolean;
-}
+export type GitHubQueueResult = SourceCollection;
 
 export function createMemoryGitHubCache(): GitHubEtagCache & { entries: Map<string, GitHubCacheEntry> } {
   const entries = new Map<string, GitHubCacheEntry>();
@@ -84,6 +90,12 @@ function nextLink(response: Response, origin: string): string | null {
   return null;
 }
 
+function nextPageUrl(current: string, page: number): string {
+  const url = new URL(current);
+  url.searchParams.set("page", String(page + 1));
+  return url.toString();
+}
+
 function normalizePull(pull: GitHubPull, repository: string, asOf: string): CollectedChange | null {
   const head = pull.head?.sha;
   const base = pull.base?.sha ?? null;
@@ -116,28 +128,40 @@ export async function fetchOpenPullRequests(options: GitHubQueueOptions): Promis
   const cached = cachedEntry?.repository === repository
     && cachedEntry.request === first
     && Array.isArray(cachedEntry.changes) ? cachedEntry : undefined;
-  const canRevalidateFirstPage = cached?.page_count === 1 && Boolean(cached.etag);
+  const cachedPages = new Map<string, GitHubCachedPage>();
+  for (const page of cached?.pages ?? []) {
+    if (page && typeof page.url === "string" && Array.isArray(page.changes)) cachedPages.set(page.url, page);
+  }
+  if (cached && !cached.pages && cached.page_count === 1) {
+    cachedPages.set(first, { url: first, etag: cached.etag, changes: cached.changes, next_url: null });
+  }
   const changes: CollectedChange[] = [];
+  const pageEvidence: GitHubCachedPage[] = [];
   const errors: SourceError[] = [];
   const missing = new Set<string>();
   let url: string | null = first;
   let page = 1;
-  let etag: string | undefined;
 
   while (url) {
+    const requestUrl: string = url;
+    const cachedPage = cachedPages.get(requestUrl);
     const headers: Record<string, string> = {
       accept: "application/vnd.github+json",
       "user-agent": "seg-m0-readonly",
       "x-github-api-version": "2022-11-28",
     };
     if (token) headers.authorization = `Bearer ${token}`;
-    if (page === 1 && canRevalidateFirstPage && cached?.etag) headers["if-none-match"] = cached.etag;
+    if (cachedPage?.etag) headers["if-none-match"] = cachedPage.etag;
     try {
-      const response = await fetchImpl(url, { headers, method: "GET" });
-      if (response.status === 304 && page === 1 && canRevalidateFirstPage && cached) {
-        const changes = cached.changes.map((change) => ({ ...change, as_of: asOf }));
-        if (cache) await cache.set(cacheKey, { ...cached, as_of: asOf, changes });
-        return { as_of: asOf, coverage: "full", changes, errors: [], missing: [], not_modified: true };
+      const response = await fetchImpl(requestUrl, { headers, method: "GET" });
+      if (response.status === 304 && cachedPage) {
+        const pageChanges = cachedPage.changes.map((change) => ({ ...change, as_of: asOf }));
+        const nextUrl: string = cachedPage.next_url ?? nextPageUrl(requestUrl, page);
+        changes.push(...pageChanges);
+        pageEvidence.push({ ...cachedPage, changes: pageChanges, next_url: nextUrl });
+        url = nextUrl;
+        page += 1;
+        continue;
       }
       if (!response.ok) {
         const rateLimited = response.status === 429 || response.headers.get("x-ratelimit-remaining") === "0";
@@ -146,17 +170,18 @@ export async function fetchOpenPullRequests(options: GitHubQueueOptions): Promis
         missing.add(page === 1 ? "open_pr_queue" : `open_pr_page_${page}`);
         break;
       }
-      if (page === 1) etag = response.headers.get("etag") ?? undefined;
+      const etag = response.headers.get("etag") ?? undefined;
       const body = await response.json() as unknown;
       if (!Array.isArray(body)) {
         errors.push(failure("invalid_response", "GitHub pulls response is not an array", token, undefined, page));
         missing.add(page === 1 ? "open_pr_queue" : `open_pr_page_${page}`);
         break;
       }
+      const pageChanges: CollectedChange[] = [];
       let invalidItem = false;
       for (const item of body) {
         const change = normalizePull(item as GitHubPull, repository, asOf);
-        if (change) changes.push(change);
+        if (change) pageChanges.push(change);
         else invalidItem = true;
       }
       if (invalidItem) {
@@ -164,7 +189,10 @@ export async function fetchOpenPullRequests(options: GitHubQueueOptions): Promis
         missing.add(page === 1 ? "open_pr_queue" : `open_pr_page_${page}`);
         break;
       }
-      url = nextLink(response, origin);
+      changes.push(...pageChanges);
+      const nextUrl: string | null = nextLink(response, origin);
+      pageEvidence.push({ url: requestUrl, ...(etag ? { etag } : {}), changes: pageChanges, next_url: nextUrl });
+      url = nextUrl;
       page += 1;
     } catch (error) {
       errors.push(failure("network_error", error, token, undefined, page));
@@ -180,8 +208,8 @@ export async function fetchOpenPullRequests(options: GitHubQueueOptions): Promis
   const complete = errors.length === 0;
   if (complete && cache) {
     await cache.set(cacheKey, {
-      repository, request: first, as_of: asOf, page_count: page - 1,
-      ...(etag ? { etag } : {}), changes,
+      repository, request: first, as_of: asOf, page_count: pageEvidence.length,
+      pages: pageEvidence, ...(pageEvidence[0]?.etag ? { etag: pageEvidence[0].etag } : {}), changes,
     });
   }
   return {
