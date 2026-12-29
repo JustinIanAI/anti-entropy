@@ -1,0 +1,55 @@
+import { parseArgs } from "node:util";
+
+export const USAGE = `seg <command> [options]
+
+Commands:
+  check | preflight [--intent <text>]
+  review-lens --pr <N> --input <report.json|-> [--format json|markdown-comment]
+  queue inspect [--input <queue.json>] [--as-of <RFC3339>]
+  digest build [--input <queue.json>] [--format json|markdown]
+  plugin install --target <dir> [--host generic|claude|codex] [--with-git-hooks]
+  rule demote --rule <id> --reason <text> [--format json]
+  self-test [--strict-self-check]
+  verify-citations | review
+  --version
+`;
+
+export class UsageError extends Error {}
+
+export function parseCliOptions(argv: string[]) {
+  return parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      rule: { type: "string" },
+      reason: { type: "string" },
+      format: { type: "string", default: "json" },
+      snapshot: { type: "string" },
+      input: { type: "string" },
+      target: { type: "string" },
+      "target-oid": { type: "string" },
+      base: { type: "string" },
+      "base-oid": { type: "string" },
+      "config-base": { type: "string" },
+      "expected-head": { type: "string" },
+      "remote-head": { type: "string" },
+      "remote-pr-head": { type: "string" },
+      remote: { type: "string" },
+      repository: { type: "string" },
+      "captured-at": { type: "string" },
+      "as-of": { type: "string" },
+      goal: { type: "string" },
+      intent: { type: "string" },
+      paths: { type: "string" },
+      repo: { type: "string" },
+      pr: { type: "string" },
+      cwd: { type: "string" },
+      host: { type: "string" },
+      "with-git-hooks": { type: "boolean", default: false },
+      "strict-self-check": { type: "boolean", default: false },
+      help: { type: "boolean", default: false },
+    },
+  });
+}
+
+export type ParsedCli = ReturnType<typeof parseCliOptions>;

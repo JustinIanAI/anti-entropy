@@ -120,6 +120,28 @@ export function shortestCounterexamplePath(
   return null;
 }
 
+export function shortestPathsFrom(graph: DirectedGraph, source: string): Map<string, GraphPath> {
+  const outgoing = adjacency(graph);
+  const initial: GraphPath = { nodes: [source], edges: [] };
+  const queue: GraphPath[] = [initial];
+  const paths = new Map<string, GraphPath>([[source, initial]]);
+  while (queue.length > 0) {
+    queue.sort(compareGraphPaths);
+    const current = queue.shift()!;
+    const node = current.nodes[current.nodes.length - 1]!;
+    for (const edge of outgoing.get(node) ?? []) {
+      if (paths.has(edge.to)) continue;
+      const next = {
+        nodes: [...current.nodes, edge.to],
+        edges: [...current.edges, edgeLabel(edge)],
+      };
+      paths.set(edge.to, next);
+      queue.push(next);
+    }
+  }
+  return paths;
+}
+
 export function shortestPath(
   graph: DirectedGraph,
   source: string,

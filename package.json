@@ -10,10 +10,17 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run --maxWorkers=2",
     "test:watch": "vitest",
     "schema:sync": "node scripts/sync-protocol-schema.mjs",
     "schema:check": "node scripts/sync-protocol-schema.mjs --check",
+    "skills:sync": "node scripts/sync-skills.mjs",
+    "skills:check": "node scripts/sync-skills.mjs --check",
+    "arch:check": "node scripts/seg-arch-guard.mjs",
+    "q:m0": "node scripts/m0-acceptance.mjs",
+    "performance:m0": "node --conditions=development --import tsx scripts/performance-m0.mjs",
+    "performance:m0:dist": "node --import tsx scripts/performance-m0.mjs --dist",
+    "verify:m0": "npm run schema:check && npm run skills:check && npm run arch:check && npm run typecheck && npm test && npm run build && node packages/surfaces/dist/cli/seg.js self-test --strict-self-check",
     "typecheck": "tsc -b --pretty false",
     "build": "tsc -b --pretty false",
     "seg": "node --conditions=development --import tsx packages/surfaces/src/cli/seg.ts",

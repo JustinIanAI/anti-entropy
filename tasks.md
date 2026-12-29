@@ -41,9 +41,9 @@
 - [x] T11 五维范围、收敛豁免、根因折叠与 10 KB 灰区包
   - 验证：198/198 通过（#235 默认 skip），typecheck/build/schema:check/diff-check 通过；Q5 收敛/扩围/preserve/稳定折叠/蓝图/10240–10241 字节与多字节边界/最多 3 根因覆盖；#11639 本地真实 diff 可分析但迁移/样板指标不足，未宣称真实豁免，#56 仅合成样本
   - 状态：✅
-- [ ] T12 CLI 全命令、三个 Skills、Hooks 与 M0 准出
-  - 验证：Q1/Q4/Q6、Q2/Q3/Q5 离线夹具、性能与 CI
-  - 状态：⏳
+- [x] T12 CLI 全命令、三个 Skills、Hooks 与 M0 准出
+  - 验证：213/213 通过（#235 默认 skip），verify:m0、构建后 9/9 自检、Q1–Q6 离线 PASS；Skills 均 <400B 且 description 合计 293B，hook 幂等非阻塞；P95 formal 2.415ms/warm 45.919ms/cold 200.24ms；CI 固定 Node 22.22.0，外部 Shadow/市场/实时证据仍 blocked
+  - 状态：✅
 - [ ] T13 GitHub ETag、Worktree 与原生收据适配器
   - 验证：同 head 去重、分页 partial、断网降级、收据只读七态
   - 状态：⏳

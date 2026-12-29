@@ -1,7 +1,7 @@
 import {
   compareGraphPaths,
   graphNodeIds,
-  shortestPath,
+  shortestPathsFrom,
   shortestCounterexamplePath,
   type DirectedGraph,
   type GraphPath,
@@ -64,15 +64,17 @@ export function findLayerViolation(graph: DirectedGraph, policy: LayerPolicy): L
   let best: LayerViolation | null = null;
   let bestPath: GraphPath | null = null;
 
-  for (const source of graphNodeIds(graph)) {
+  const nodeIds = graphNodeIds(graph);
+  for (const source of nodeIds) {
     const fromLayer = policy.nodeLayers[source];
     if (!fromLayer) continue;
     const allowed = new Set(policy.allowedDependencies[fromLayer] ?? []);
+    const paths = shortestPathsFrom(graph, source);
 
-    for (const target of graphNodeIds(graph)) {
+    for (const target of nodeIds) {
       const toLayer = policy.nodeLayers[target];
       if (!toLayer || toLayer === fromLayer || allowed.has(toLayer)) continue;
-      const path = shortestPath(graph, source, target);
+      const path = paths.get(target) ?? null;
       if (!path || (bestPath && compareGraphPaths(path, bestPath) >= 0)) continue;
       bestPath = path;
       best = { ...pathEvidence(path), code: "layer_dependency", fromLayer, toLayer };

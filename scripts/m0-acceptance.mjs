@@ -1,0 +1,104 @@
+import { spawnSync } from "node:child_process";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const dryRun = process.argv.includes("--dry-run");
+const cases = [
+  {
+    id: "Q1",
+    title: "input self-defense and staged/remote snapshot binding",
+    suites: [
+      "tests/integration/git/snapshot-service.test.ts",
+      "tests/integration/git/cli-snapshot.test.ts",
+      "tests/integration/git/verify-tree-check.test.ts",
+      "tests/integration/git/diff-analysis.test.ts",
+      "tests/integration/git/real-repo-235.test.ts",
+      "tests/integration/cli/self-test.test.ts",
+    ],
+    external: ["real #235-class repository evidence requires an explicitly supplied local fixture; sibling repositories are not used"],
+  },
+  {
+    id: "Q2",
+    title: "preflight and in-flight foundation folding",
+    suites: ["tests/unit/reasoning/scope-convergence.test.ts", "tests/unit/reasoning/root-cause-folder.test.ts", "tests/integration/cli/m0-commands.test.ts"],
+    external: ["real-time GitHub PR/search foundation matching is not measured in M0"],
+  },
+  {
+    id: "Q3",
+    title: "orthogonal preserve and explicit local queue",
+    suites: ["tests/unit/reasoning/root-cause-folder.test.ts", "tests/unit/reasoning/report-integration.test.ts"],
+    external: ["same-head remote dedup, partial pagination and native worktree receipts belong to T13/T14 and are not claimed"],
+  },
+  {
+    id: "Q4",
+    title: "formal counterexamples and deterministic report semantics",
+    suites: [
+      "tests/unit/formal/solver.test.ts",
+      "tests/unit/verify-tree/execution.test.ts",
+      "tests/unit/verify-tree/report.test.ts",
+      "tests/unit/verify-tree/cache-key.test.ts",
+      "tests/integration/git/architecture-analysis.test.ts",
+      "tests/integration/git/ast-errors-verify.test.ts",
+      "tests/unit/reasoning/obligations-comment.test.ts",
+    ],
+    external: [],
+  },
+  {
+    id: "Q5",
+    title: "five-dimension folding, non-blocking comments and 10KB obligations",
+    suites: [
+      "tests/unit/reasoning/scope-convergence.test.ts",
+      "tests/unit/reasoning/root-cause-folder.test.ts",
+      "tests/unit/reasoning/obligations-comment.test.ts",
+      "tests/unit/reasoning/report-integration.test.ts",
+    ],
+    external: ["blind review against real #56/#11639 and GitHub write-back require external authorization; synthetic #56 is not real PR evidence"],
+  },
+  {
+    id: "Q6",
+    title: "one-minute demotion, local multi-host assets, hooks and cache reproducibility",
+    suites: [
+      "tests/unit/cli/cli.test.ts",
+      "tests/integration/cli/m0-commands.test.ts",
+      "tests/unit/plugins/skills-hooks.test.ts",
+      "tests/unit/plugins/m0-delivery.test.ts",
+      "tests/unit/verify-tree/cache-key.test.ts",
+      "tests/integration/git/l1-ratchet.test.ts",
+    ],
+    external: ["published plugin marketplace installation and external host UI discovery are not measured"],
+  },
+];
+
+const results = [];
+for (const item of cases) {
+  const command = "npx";
+  const args = ["vitest", "run", "--maxWorkers=2", ...item.suites];
+  if (dryRun) {
+    results.push({ id: item.id, title: item.title, status: "planned", command: `${command} ${args.join(" ")}`, suites: item.suites });
+    continue;
+  }
+  const execution = spawnSync(command, args, { cwd: root, encoding: "utf8", timeout: 300_000 });
+  results.push({
+    id: item.id,
+    title: item.title,
+    status: execution.status === 0 ? "PASS" : "FAIL",
+    exit_code: execution.status,
+    suites: item.suites,
+    failure_tail: execution.status === 0 ? undefined : `${execution.stdout}\n${execution.stderr}`.slice(-6000),
+  });
+}
+
+const externalEvidence = cases.flatMap((item) => item.external.map((evidence) => ({
+  q: item.id,
+  status: "blocked",
+  reason: evidence,
+})));
+const output = {
+  schema_version: "seg_m0_q_acceptance_v1",
+  mode: dryRun ? "dry_run" : "offline_automated",
+  results,
+  external_evidence: externalEvidence,
+};
+process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
+if (results.some((result) => result.status === "FAIL")) process.exitCode = 1;
