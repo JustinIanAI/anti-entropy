@@ -14,6 +14,7 @@ process.env.GIT_TERMINAL_PROMPT = "0";
 const enabled = process.env.SEG_RUN_REAL_REPO_TESTS === "1";
 const root = process.env.SEG_REFERENCE_REPOS_ROOT;
 const summaryPath = process.env.SEG_REAL_REPLAY_SUMMARY;
+const requireAllObjects = process.env.SEG_REQUIRE_ALL_FIXED_OBJECTS === "1";
 
 describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
   it("reports each PR independently and never substitutes a local worktree", async () => {
@@ -71,7 +72,7 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
           if (!pull.base_oid || !hasCommit(cwd, pull.head_oid) || !hasCommit(cwd, pull.base_oid)) {
             result.status = "UNAVAILABLE";
             result.reason = "fixed_head_or_base_object_missing";
-            if (pull.local_availability !== "missing") failures.push(`${key}:unavailable`);
+            if (pull.local_availability !== "missing" || requireAllObjects) failures.push(`${key}:unavailable`);
           } else if (pull.number in architectureExpectations) {
             const metrics = architectureReplay(cwd, pull, oracle);
             Object.assign(result, metrics);
@@ -191,6 +192,14 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
         evidence_mode: "historical_fixed_revision_replay",
         actual_rework_avoided: 0,
         live_pilot_net_benefit: "unmeasured",
+      },
+      fixed_object_coverage: {
+        expected: results.length,
+        passed: results.filter((result) => result.status === "PASS").length,
+        unavailable: results.filter((result) => result.status === "UNAVAILABLE")
+          .map((result) => `${result.repository}#${result.pr}`),
+        failed: results.filter((result) => result.status === "FAIL").length,
+        all_objects_required: requireAllObjects,
       },
       queue,
       clone_cohort: cloneEvidenceSummary,

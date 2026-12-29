@@ -3,6 +3,7 @@
   "acquired_at": "2026-12-29T09:14:33Z",
   "cohort_acquired_at": "2026-12-29T11:50:13Z",
   "convergence_acquired_at": "2026-12-29T12:00:14Z",
+  "review_backfill_acquired_at": "2026-12-29T15:30:41Z",
   "repositories": [
     {
       "id": "loopx",
@@ -87,13 +88,13 @@
           "number": 83,
           "head_oid": "ee994399116f0fa539bce4f4e589c8fbbbaa64b6",
           "base_oid": "abfa04f23d50475afb81ab567e155ffddaad1263",
-          "merge_oid": null,
-          "merged_at": null,
-          "commits": null,
-          "additions": null,
-          "deletions": null,
-          "changed_files": null,
-          "review_count": null,
+          "merge_oid": "5e4ba5c8d43c9bca5496d1db650c5d94d8bdd1b4",
+          "merged_at": "2026-06-07T18:30:47Z",
+          "commits": 1,
+          "additions": 248,
+          "deletions": 0,
+          "changed_files": 3,
+          "review_count": 0,
           "review_last_state": null,
           "review_last_at": null,
           "local_availability": "present"
@@ -108,7 +109,7 @@
           "additions": 219,
           "deletions": 2,
           "changed_files": 2,
-          "review_count": null,
+          "review_count": 0,
           "review_last_state": null,
           "review_last_at": null,
           "local_availability": "missing"
@@ -123,7 +124,7 @@
           "additions": 51,
           "deletions": 4,
           "changed_files": 1,
-          "review_count": null,
+          "review_count": 0,
           "review_last_state": null,
           "review_last_at": null,
           "local_availability": "missing"
