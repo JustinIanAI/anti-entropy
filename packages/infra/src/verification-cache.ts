@@ -1,7 +1,11 @@
 import { chmodSync, existsSync, lstatSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
+import { createRequire } from "node:module";
 import { resolveGitCommonDir } from "./git/common-dir.js";
+
+const require = createRequire(import.meta.url);
+let sqlite: typeof import("node:sqlite") | undefined;
 
 const CACHE_FILE = "seg.db";
 const SCHEMA_VERSION = 1;
@@ -45,7 +49,8 @@ function safeCacheFile(cwd: string): { path?: string; issues: string[] } {
 }
 
 function openDatabase(path: string, initialize: boolean): DatabaseSync {
-  const db = new DatabaseSync(path);
+  sqlite ??= require("node:sqlite") as typeof import("node:sqlite");
+  const db = new sqlite.DatabaseSync(path);
   try {
     db.exec("PRAGMA busy_timeout = 5000;");
     if (initialize) {
@@ -67,6 +72,15 @@ function openDatabase(path: string, initialize: boolean): DatabaseSync {
 function isCorruption(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return /file is not a database|database disk image is malformed/i.test(message);
+}
+
+function isLocked(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /database (?:table )?is locked|database is busy/i.test(message);
+}
+
+function waitForLockRetry(): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
 }
 
 function removeCorruptDatabase(path: string): void {
@@ -130,12 +144,25 @@ export function writeVerificationCache(
       }
     };
 
+    const writeWithRetry = (): void => {
+      const deadline = Date.now() + 5000;
+      for (;;) {
+        try {
+          write();
+          return;
+        } catch (error) {
+          if (!isLocked(error) || Date.now() >= deadline) throw error;
+          waitForLockRetry();
+        }
+      }
+    };
+
     try {
-      write();
+      writeWithRetry();
     } catch (error) {
       if (!isCorruption(error)) throw error;
       removeCorruptDatabase(path);
-      write();
+      writeWithRetry();
     }
     return { issues: [] };
   } catch (error) {
