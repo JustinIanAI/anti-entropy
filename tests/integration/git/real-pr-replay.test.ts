@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createTreeSitterAstOracle } from "@seg/infra";
 import {
-  analyzeQueueEvidence, detectCloneCandidates, type CloneFunctionEvidence, type QueueChange,
+  detectCloneCandidates, inspectLocalQueue, type CloneFunctionEvidence, type QueueChange,
 } from "@seg/app";
 import {
   architectureReplay, diffReplay, evidence, hasCommit, queueReplay,
@@ -61,6 +61,7 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
               cloneChanges.push(replay.change);
               cloneFunctions.push(...replay.cloneFunctions);
               result.clone_functions = replay.cloneFunctions.length;
+              if (replay.cloneFunctions.length === 0) failures.push(`${key}:no_changed_ast_functions`);
             }
             if (pull.number === 56 && (!replay.metrics.drift || replay.metrics.commits !== 31)) {
               failures.push(`${key}:expected_severe_scope_drift`);
@@ -98,7 +99,30 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
     try {
       const cloneEdges = detectCloneCandidates(cloneFunctions);
       const reordered = detectCloneCandidates([...cloneFunctions].reverse());
-      const graph = analyzeQueueEvidence({ changes: cloneChanges, edges: cloneEdges });
+      const queueInput = { as_of: startedAt, changes: cloneChanges, clone_functions: cloneFunctions };
+      const graph = inspectLocalQueue({ data: queueInput });
+      const reorderedGraph = inspectLocalQueue({
+        data: {
+          ...queueInput,
+          changes: [...cloneChanges].reverse(),
+          clone_functions: [...cloneFunctions].reverse(),
+        },
+      });
+      const edgesDeterministic = JSON.stringify(cloneEdges) === JSON.stringify(reordered);
+      const queueDeterministic = graph.snapshot_id === reorderedGraph.snapshot_id
+        && JSON.stringify(graph) === JSON.stringify(reorderedGraph);
+      const unavailablePrs = results
+        .filter((result) => result.repository === "loopx"
+          && cloneCohort.has(result.pr as number) && result.status === "UNAVAILABLE")
+        .map((result) => result.pr);
+      const coverage = cloneChanges.length === cloneCohort.size ? "complete"
+        : cloneChanges.length === 0 ? "unavailable" : "partial";
+      if (cloneChanges.length > 0) {
+        if (cloneFunctions.length === 0) failures.push("loopx:clone-cohort-no-functions");
+        if (cloneEdges.length === 0) failures.push("loopx:clone-cohort-no-candidates");
+        if (!edgesDeterministic) failures.push("loopx:clone-edges-order-dependent");
+        if (!queueDeterministic) failures.push("loopx:clone-queue-order-dependent");
+      }
       const pairSummaries = cloneEdges.map((edge) => ({
         from: edge.from,
         to: edge.to,
@@ -106,13 +130,18 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
         max_similarity: Math.max(...edge.refs.map((ref) => Number(/@([0-9.]+)$/.exec(ref)?.[1] ?? 0))),
       }));
       cloneEvidenceSummary = {
+        status: coverage,
+        expected_prs: cloneCohort.size,
         changes: cloneChanges.length,
+        unavailable_prs: unavailablePrs,
         functions: cloneFunctions.length,
         candidate_edges: cloneEdges.length,
         candidate_pr_pairs: new Set(cloneEdges.map((edge) => `${edge.from}\0${edge.to}`)).size,
         prs_with_candidates: new Set(cloneEdges.flatMap((edge) => [edge.from, edge.to])).size,
-        deterministic: JSON.stringify(cloneEdges) === JSON.stringify(reordered),
-        graph_clone_relationships: graph.relationships.filter((item) => item.relationship === "clone_candidate").length,
+        edges_deterministic: edgesDeterministic,
+        queue_deterministic: queueDeterministic,
+        graph_clone_relationships: (graph.relationships ?? [])
+          .filter((item) => item.relationship === "clone_candidate").length,
         pairs: pairSummaries,
       };
     } catch {
