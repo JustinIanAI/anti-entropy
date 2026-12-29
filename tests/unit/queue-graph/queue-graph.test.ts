@@ -89,6 +89,25 @@ describe("non-transitive queue evidence graph", () => {
     expect(view.edges[0]?.refs).toEqual(["explicit:clone_candidate"]);
   });
 
+  it("drops dangling evidence edges and reports an explicit data gap", () => {
+    const a = change("synthetic:known");
+    const view = inspect([a], {
+      edges: [{
+        from: a.id,
+        to: "synthetic:stale",
+        kind: "clone_candidate",
+        refs: ["ast:src/a.ts:1-9~src/stale.ts:1-9@1.0000"],
+      }],
+    });
+
+    expect(view.edges).toEqual([]);
+    expect(view.relationships).toEqual([]);
+    expect(view.data_gaps).toContain(
+      "unknown_edge_endpoint:synthetic:known->synthetic:stale:clone_candidate",
+    );
+    expect(view.snapshot_id).not.toBe(inspect([a]).snapshot_id);
+  });
+
   it("does not call hunks with unresolved hunk-level dependencies provably orthogonal", () => {
     const a = change("synthetic:hunk-dep-a", {
       hunks: [{ path: "src/locator.ts", start: 10, end: 20, depends_on: ["synthetic:other-hunk"] }],

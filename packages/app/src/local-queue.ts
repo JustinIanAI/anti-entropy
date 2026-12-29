@@ -78,8 +78,8 @@ export function inspectLocalQueue(input: {
   const missing = unique(input.collection?.missing ?? input.data?.missing ?? []);
   const errors: SourceError[] = input.collection?.errors ?? input.data?.errors ?? [];
   const identityInput = input.collection
-    ? { base, asOf, changes: analysis.changes, edges: analysis.edges, preserve: analysis.preserve, coverage, missing, errors }
-    : { base, asOf, changes: analysis.changes, edges: analysis.edges, preserve: analysis.preserve };
+    ? { base, asOf, changes: analysis.changes, edges: analysis.edges, preserve: analysis.preserve, coverage, missing, errors, dataGaps: analysis.dataGaps }
+    : { base, asOf, changes: analysis.changes, edges: analysis.edges, preserve: analysis.preserve, dataGaps: analysis.dataGaps };
   const identity = createHash("sha256").update(stableStringify(identityInput)).digest("hex").slice(0, 20);
 
   return {

@@ -99,11 +99,17 @@ export function analyzeQueueEvidence(input: {
   const edgeMap = new Map<string, QueueEdge>();
   const activePairs = new Set<string>();
   const dependentPairs = new Set<string>();
+  const dataGaps: string[] = [];
   const pairKey = (left: string, right: string) => [left, right].sort().join("\0");
 
   function addEdge(from: string, to: string, kind: QueueEdgeKind, refs: string[], preserveOrientation = false): void {
     const directional = kind === "depends_on" || preserveOrientation;
     const [source, target] = directional ? [from, to] : [from, to].sort();
+    if (!byId.has(source) || !byId.has(target)) {
+      dataGaps.push(`unknown_edge_endpoint:${source}->${target}:${kind}`);
+      // Missing dependency edges still drive sequence readiness and its specific gap.
+      if (kind !== "depends_on") return;
+    }
     const key = `${source}\0${target}\0${kind}`;
     const existing = edgeMap.get(key);
     edgeMap.set(key, {
@@ -154,7 +160,6 @@ export function analyzeQueueEvidence(input: {
   }
 
   const relationships: QueueRelationship[] = [];
-  const dataGaps: string[] = [];
   const generatedPreserve: string[] = [];
   for (const key of [...activePairs].sort()) {
     const [leftId, rightId] = key.split("\0");
