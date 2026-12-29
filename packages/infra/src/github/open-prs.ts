@@ -1,5 +1,7 @@
 import type { CollectedChange, SourceCollection, SourceError } from "../queue/source-change.js";
 
+import { readVerificationCache, writeVerificationCache } from "../verification-cache.js";
+
 interface GitHubPull {
   number: number;
   head?: { sha?: string; ref?: string };
@@ -36,6 +38,27 @@ export interface GitHubQueueResult extends SourceCollection {
 export function createMemoryGitHubCache(): GitHubEtagCache & { entries: Map<string, GitHubCacheEntry> } {
   const entries = new Map<string, GitHubCacheEntry>();
   return { entries, get: (key) => entries.get(key), set: (key, value) => { entries.set(key, value); } };
+}
+
+export function createGitGitHubEtagCache(cwd: string): GitHubEtagCache {
+  const cacheKey = (key: string) => `github-open-prs-v1:${key}`;
+  return {
+    get(key) {
+      try {
+        const result = readVerificationCache(cwd, cacheKey(key));
+        return result.hit ? result.value as GitHubCacheEntry : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    set(key, entry) {
+      try {
+        writeVerificationCache(cwd, cacheKey(key), entry);
+      } catch {
+        // ETag persistence is an optimization; queue collection remains valid without it.
+      }
+    },
+  };
 }
 
 function cleanMessage(error: unknown, token?: string): string {
@@ -87,11 +110,11 @@ export async function fetchOpenPullRequests(options: GitHubQueueOptions): Promis
   const api = (options.apiBaseUrl ?? "https://api.github.com").replace(/\/$/, "");
   const origin = new URL(api).origin;
   const first = `${api}/repos/${repository}/pulls?state=open&per_page=100&page=1`;
-  const cacheKey = JSON.stringify(["open-prs-v1", repository, first, asOf]);
+  const cacheKey = JSON.stringify(["open-prs-v2", repository, first]);
   const cachedEntry = await cache?.get(cacheKey);
   const cached = cachedEntry?.repository === repository
     && cachedEntry.request === first
-    && cachedEntry.as_of === asOf ? cachedEntry : undefined;
+    && Array.isArray(cachedEntry.changes) ? cachedEntry : undefined;
   const changes: CollectedChange[] = [];
   const errors: SourceError[] = [];
   const missing = new Set<string>();
@@ -110,7 +133,9 @@ export async function fetchOpenPullRequests(options: GitHubQueueOptions): Promis
     try {
       const response = await fetchImpl(url, { headers, method: "GET" });
       if (response.status === 304 && page === 1 && cached) {
-        return { as_of: asOf, coverage: "full", changes: cached.changes, errors: [], missing: [], not_modified: true };
+        const changes = cached.changes.map((change) => ({ ...change, as_of: asOf }));
+        if (cache) await cache.set(cacheKey, { ...cached, as_of: asOf, changes });
+        return { as_of: asOf, coverage: "full", changes, errors: [], missing: [], not_modified: true };
       }
       if (!response.ok) {
         const rateLimited = response.status === 429 || response.headers.get("x-ratelimit-remaining") === "0";

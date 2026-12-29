@@ -101,6 +101,8 @@ export interface QueueView {
   transitive_closure?: QueueClosureEntry[];
   fold_groups?: QueueFoldGroup[];
   mixed_changes?: string[];
+  mixed_status: "full" | "partial" | "unknown";
+  mixed_unknown_changes: string[];
   data_gaps?: string[];
   missing: string[];
   errors?: SourceError[];

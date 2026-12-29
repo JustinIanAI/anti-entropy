@@ -77,7 +77,7 @@ describe("read-only GitHub Open PR queue", () => {
     expect(result.coverage).toBe("full");
   });
 
-  it("reuses a complete cached page set on 304 only for the same repository request and as_of", async () => {
+  it("revalidates the same repository request across observation times and refreshes as_of after 304", async () => {
     const head = "3".repeat(40);
     const cache = createMemoryGitHubCache();
     const firstFetch = vi.fn().mockResolvedValueOnce(jsonResponse([pr(3, head)], { etag: '"v1"' }));
@@ -88,18 +88,19 @@ describe("read-only GitHub Open PR queue", () => {
     const second = await call(secondFetch, cache);
     expect(second.coverage).toBe("full");
     expect(second.not_modified).toBe(true);
-    expect(second.changes).toEqual(first.changes);
+    expect(second.changes).toEqual(first.changes.map((change) => ({ ...change, as_of: asOf })));
     const secondHeaders = new Headers((secondFetch.mock.calls[0]![1] as RequestInit).headers);
     expect(secondHeaders.get("if-none-match")).toBe('"v1"');
 
     const changedAsOf = "2026-12-29T05:00:00.000Z";
-    const thirdFetch = vi.fn().mockResolvedValueOnce(jsonResponse([pr(3, head)], { etag: '"v1"' }));
-    await call(thirdFetch, cache, changedAsOf);
+    const thirdFetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 304 }));
+    const third = await call(thirdFetch, cache, changedAsOf);
     const thirdHeaders = new Headers((thirdFetch.mock.calls[0]![1] as RequestInit).headers);
-    expect(thirdHeaders.has("if-none-match")).toBe(false);
+    expect(thirdHeaders.get("if-none-match")).toBe('"v1"');
+    expect(third.changes[0]?.as_of).toBe(changedAsOf);
   });
 
-  it("refuses a cache entry whose repository request or as_of binding does not match", async () => {
+  it("refuses a cache entry whose repository or request binding does not match", async () => {
     const mismatched: GitHubEtagCache = {
       get: () => ({
         etag: '"wrong"',

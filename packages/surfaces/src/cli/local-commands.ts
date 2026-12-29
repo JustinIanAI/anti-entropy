@@ -73,10 +73,11 @@ export async function inspectQueueFromSources(options: {
       if (!repository || !/^[^/\s]+\/[^/\s]+$/.test(repository)) {
         throw new InputError("repo_required", "--github requires --repo <owner/name>");
       }
-      const { fetchOpenPullRequests } = await import("@seg/infra");
+      const { createGitGitHubEtagCache, fetchOpenPullRequests } = await import("@seg/infra");
       collections.push(await fetchOpenPullRequests({
         repository,
         asOf,
+        cache: createGitGitHubEtagCache(cwd),
         ...(values["github-api"] ? { apiBaseUrl: values["github-api"] } : {}),
       }));
     }

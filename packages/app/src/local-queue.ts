@@ -39,6 +39,8 @@ export function inspectLocalQueue(input: {
       edges: [],
       preserve: [],
       sequence: [],
+      mixed_status: "unknown",
+      mixed_unknown_changes: [],
     };
   }
 
@@ -84,6 +86,13 @@ export function inspectLocalQueue(input: {
     ? { base, asOf, changes: analysis.changes, edges: analysis.edges, preserve: analysis.preserve, coverage, missing, errors, dataGaps }
     : { base, asOf, changes: analysis.changes, edges: analysis.edges, preserve: analysis.preserve, dataGaps };
   const identity = createHash("sha256").update(stableStringify(identityInput)).digest("hex").slice(0, 20);
+  const mixedUnknownChanges = analysis.changes
+    .filter((change) => typeof change.mixed !== "boolean")
+    .map((change) => change.id);
+  const labeledChanges = analysis.changes.length - mixedUnknownChanges.length;
+  const mixedStatus = labeledChanges === 0
+    ? "unknown"
+    : mixedUnknownChanges.length > 0 ? "partial" : "full";
 
   return {
     schema_version: "seg_queue_view_v1",
@@ -102,6 +111,8 @@ export function inspectLocalQueue(input: {
     transitive_closure: sequenceAnalysis.transitiveClosure,
     fold_groups: analysis.foldGroups,
     mixed_changes: analysis.mixedChanges,
+    mixed_status: mixedStatus,
+    mixed_unknown_changes: mixedUnknownChanges,
     data_gaps: dataGaps,
     ...(input.collection || input.data?.errors ? { errors } : {}),
   };

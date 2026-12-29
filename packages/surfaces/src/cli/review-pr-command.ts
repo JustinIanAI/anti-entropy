@@ -95,6 +95,7 @@ export async function runPullRequestReview(parsed: ParsedCli, pr: number): Promi
     const collection = await infra.fetchOpenPullRequests({
       repository,
       asOf: pull.as_of,
+      cache: infra.createGitGitHubEtagCache(cwd),
       ...(values["github-token"] ? { token: values["github-token"] } : {}),
       ...(values["github-api"] ? { apiBaseUrl: values["github-api"] } : {}),
     });

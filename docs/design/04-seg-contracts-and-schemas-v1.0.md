@@ -593,6 +593,8 @@ module_ratchet:
           }
         },
         "mixed_changes": { "$ref": "#/$defs/uniqueStringList" },
+        "mixed_status": { "enum": ["full", "partial", "unknown"] },
+        "mixed_unknown_changes": { "$ref": "#/$defs/uniqueStringList" },
         "data_gaps": { "$ref": "#/$defs/uniqueStringList" },
         "errors": {
           "type": "array",

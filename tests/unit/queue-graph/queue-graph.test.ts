@@ -267,7 +267,26 @@ describe("deterministic queue sequence and fold semantics", () => {
       change_ids: [a.id, b.id],
     });
     expect((view as QueueView & { mixed_changes: string[] }).mixed_changes).toEqual([mixed.id]);
+    expect(view.mixed_status).toBe("partial");
+    expect(view.mixed_unknown_changes).toEqual([a.id, b.id]);
     expect(edgePairs(view, "depends_on")).toEqual([]);
+  });
+
+  it("distinguishes fully labeled, partially labeled and unknown mixed-PR evidence", () => {
+    const unknown = change("synthetic:mixed-unknown");
+    expect(inspect([unknown])).toMatchObject({
+      mixed_status: "unknown",
+      mixed_changes: [],
+      mixed_unknown_changes: [unknown.id],
+    });
+
+    const no = change("synthetic:mixed-no", { mixed: false });
+    const yes = change("synthetic:mixed-yes", { mixed: true });
+    expect(inspect([no, yes])).toMatchObject({
+      mixed_status: "full",
+      mixed_changes: [yes.id],
+      mixed_unknown_changes: [],
+    });
   });
 });
 

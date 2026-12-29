@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -62,4 +62,54 @@ describe("queue inspect GitHub source", () => {
       await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
     }
   }, 60_000);
+
+  it("reuses its ETag in a second independent CLI process at a different observation time", async () => {
+    const ifNoneMatch: Array<string | undefined> = [];
+    const server = createServer((request, response) => {
+      ifNoneMatch.push(request.headers["if-none-match"] as string | undefined);
+      if (request.headers["if-none-match"]) {
+        response.writeHead(304, { etag: '"queue-v1"' });
+        response.end();
+        return;
+      }
+      response.writeHead(200, { "content-type": "application/json", etag: '"queue-v1"' });
+      response.end(JSON.stringify([{
+        number: 19,
+        head: { sha: "c".repeat(40), ref: "feature/19" },
+        base: { sha: "d".repeat(40), ref: "main" },
+      }]));
+    });
+    await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("missing mock server port");
+    const cwd = mkdtempSync(join(tmpdir(), "seg-t13-etag-"));
+    directories.push(cwd);
+    execFileSync("git", ["init", "-q"], { cwd });
+
+    const inspect = async (asOf: string) => {
+      const { stdout } = await execFileAsync(process.execPath, [
+        tsxCli, "--conditions", "development", cli,
+        "queue", "inspect", "--github", "--repo", "acme/widgets",
+        "--as-of", asOf, "--github-api", `http://127.0.0.1:${address.port}`,
+      ], { cwd, encoding: "utf8", timeout: 60_000 });
+      return JSON.parse(stdout);
+    };
+
+    try {
+      const first = await inspect("2026-12-29T04:00:00.000Z");
+      const second = await inspect("2026-12-29T05:00:00.000Z");
+
+      expect(first.changes[0].as_of).toBe("2026-12-29T04:00:00.000Z");
+      expect(second).toMatchObject({ coverage: "full", missing: [], mixed_status: "unknown" });
+      expect(second.changes[0]).toMatchObject({
+        id: "gh:pr:19",
+        head_oid: "c".repeat(40),
+        as_of: "2026-12-29T05:00:00.000Z",
+      });
+      expect(second.snapshot_id).not.toBe(first.snapshot_id);
+      expect(ifNoneMatch).toEqual([undefined, '"queue-v1"']);
+    } finally {
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+    }
+  }, 120_000);
 });
