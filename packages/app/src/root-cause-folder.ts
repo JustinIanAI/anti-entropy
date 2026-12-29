@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
-import type {
-  ExecutionRecord,
-  Finding,
-  GraphEdge,
-  RootCause,
+import {
+  playbookSlot,
+  selectPlaybook,
+  type ExecutionRecord,
+  type Finding,
+  type GraphEdge,
+  type RootCause,
 } from "@seg/core";
 
 export interface ReasoningHunk {
@@ -123,6 +125,10 @@ function rootId(input: { rule: string; category: string; target: string; signatu
   return `RC-${digest}`;
 }
 
+function renderTemplate(template: string, target: string): string {
+  return template.replaceAll("{target}", target);
+}
+
 function makeRoot(input: {
   findings: readonly Finding[];
   rule: string;
@@ -132,9 +138,14 @@ function makeRoot(input: {
 }): RootCause {
   const scope = input.rule === "budget.pr-scope-circuit-breaker";
   const category = scope ? "E7" : "E2";
-  const signature = input.foundation
-    ? "cross-module-primitive-clone-with-in-flight-foundation"
-    : scope ? "pr-scope-goal-drift" : "cross-module-primitive-clone-wave";
+  const selection = {
+    ruleId: input.rule,
+    ...(input.foundation
+      ? { signature: "cross-module-primitive-clone-with-in-flight-foundation" }
+      : {}),
+  };
+  const playbook = selectPlaybook(selection);
+  const slot = playbookSlot(selection);
   const severity = input.findings
     .map((finding) => finding.severity)
     .sort((left, right) => SEVERITY_ORDER[left] - SEVERITY_ORDER[right])[0] ?? "S2";
@@ -143,16 +154,14 @@ function makeRoot(input: {
   const explanation = input.foundation
     ? `Matching in-flight foundation ${input.foundation.foundation_id} targets ${target}; downstream symptoms should not be mistaken for independent owners.`
     : `The shared dependency evidence converges ${symptomIds.length} symptoms on ${target}.`;
-  const exitAssertion = scope
-    ? "PR goal alignment is confirmed and unrelated scope is split or explicitly accepted"
-    : `owner_count(${target}) == 1 && callers_migrated_to(${target}) == all`;
-  const id = rootId({ rule: input.rule, category, target, signature });
+  const inferredLevel = !scope && (input.foundation || !target.startsWith("missing-owner:"))
+    ? "L0_ARCHITECTURE" as const
+    : "L1_MODULE_CONTRACT" as const;
+  const id = rootId({ rule: input.rule, category, target, signature: slot.phenomenon_signature });
 
   return {
     root_cause_id: id,
-    level: !scope && (input.foundation || !target.startsWith("missing-owner:"))
-      ? "L0_ARCHITECTURE"
-      : "L1_MODULE_CONTRACT",
+    level: playbook.root_level === "ANY" ? inferredLevel : playbook.root_level,
     category,
     severity,
     title: scope
@@ -162,26 +171,12 @@ function makeRoot(input: {
     symptom_finding_ids: symptomIds,
     remediation_blueprint: {
       canonical_target: target,
-      strategy_summary: scope
-        ? "Keep the PR non-blocking; confirm the declared goal and split unrelated changes before later convergence."
-        : "Preserve independent fixes and converge duplicated callers onto the canonical owner in a separate migration slice.",
-      ordered_steps: [
-        "Review the preserved hunks and keep unrelated behavior unchanged.",
-        ...(input.foundation
-          ? [`Resolve or explicitly re-sequence foundation ${input.foundation.foundation_id}.`]
-          : [`Establish ${target} as the single authoritative implementation owner.`]),
-        "Migrate callers and remove superseded copies in a dedicated convergence change.",
-      ],
-      preserve: unique(input.preserves),
-      formal_exit_assertion: exitAssertion,
+      strategy_summary: renderTemplate(playbook.strategy_summary, target),
+      ordered_steps: playbook.ordered_steps.map((step) => renderTemplate(step, target)),
+      preserve: unique([...playbook.preserve_requirements, ...input.preserves]),
+      formal_exit_assertion: renderTemplate(playbook.formal_exit_assertion, target),
     },
-    commercial_playbook_slot: {
-      phenomenon_signature: signature,
-      playbook_id: scope
-        ? "seg-pro.scope-goal-alignment"
-        : "seg-pro.converge-scattered-io-primitive",
-      execution_mode: "blueprint_only_no_code_mutation",
-    },
+    commercial_playbook_slot: slot,
   };
 }
 

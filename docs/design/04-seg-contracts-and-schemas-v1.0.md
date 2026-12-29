@@ -1088,7 +1088,13 @@ seg self-test --strict-self-check
 seg rule demote --rule <rule-id> --reason <text> --format json
 seg rule feedback --input <feedback.json> [--report <frozen-report.json>] [--apply] [--as-of <RFC3339>] [--window-days <N>] [--cwd <dir>] --format json
 seg rule promote --rule <rule-id> --evidence <evidence.json> [--cwd <dir>] --format json
+
+# 8. 只读现象目录：稳定指纹、适用规则、preserve 与形式化验收断言
+seg playbook list [--rule <rule-id>] --format json
+seg playbook show --playbook <playbook-id> --format json
 ```
+
+Playbook 目录只提供通用蓝图和 `blueprint_only_no_code_mutation` 槽位，不联网、不执行自动改码，也不回显 PR、仓库、本地路径或评论内容。未知规则或现象使用 `seg-pro.general-architecture-convergence`；已知现象的跨 PR 稳定指纹不包含 target path。
 
 `rule feedback` 默认仅 dry-run；只有显式 `--apply` 才写入 common-dir override。窗口为 `[start,end]`，默认截至当前时刻的 30 天；event_id 先去重，同 PR+root_cause+rule 以窗口内最新 observed_at 裁决，同时间冲突 fail-closed。推翻率严格大于 `0.15` 才写入 `enabled:false, lifecycle:"shadow"`。`rule promote` 只接受通过外部证据门的输入，不因命令调用本身晋升。
 

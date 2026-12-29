@@ -71,9 +71,9 @@
 - [x] T21 规则反馈窗口、晋升和一分钟降级
   - 验证：393/393 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；event/PR-root-rule 去重、30 天窗口与 15% 严格边界、4/20 降级、幂等 apply、common-dir override 接入和缓存隔离；新 CLI 进程即时生效且工作树不变；三通道晋升证据拒绝合成/不足指标，PR/digest 按 lifecycle 过滤，无真实晋升
   - 状态：✅
-- [ ] T22 高频现象指纹与只读 Playbook 目录
-  - 验证：稳定指纹、槽位 Schema、通用蓝图、无私密样本数据
-  - 状态：⏳
+- [x] T22 高频现象指纹与只读 Playbook 目录
+  - 验证：400/400 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；14 个通用条目显式覆盖 24 条规则，未知现象稳定回退；跨 PR/不同 target 指纹一致，preserve 合并且槽位符合协议；`playbook list/show` 构建后 CLI 通过，无网络、改码或样本私密数据
+  - 状态：✅
 - [ ] T23 Q1–Q6、Cohort A–D 与最终发布验收
   - 验证：全量工程证据；真实 Shadow、人工盲评、独立留出与观察窗口单独签署
   - 状态：⏳

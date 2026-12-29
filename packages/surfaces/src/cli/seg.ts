@@ -53,6 +53,35 @@ async function main(): Promise<number> {
       return 0;
     }
 
+    if (command === "playbook") {
+      const { PLAYBOOK_CATALOG, RULES } = await import("@seg/core");
+      if (subcommand !== "list" && subcommand !== "show") {
+        throw new UsageError(`unknown subcommand: playbook ${subcommand ?? ""}`.trim());
+      }
+      if (subcommand === "show" && !parsed.values.playbook) {
+        throw new UsageError("playbook show requires --playbook");
+      }
+      if (parsed.values.format !== "json") {
+        throw new InputError("unsupported_format", `playbook ${subcommand} supports --format json`);
+      }
+      if (subcommand === "show") {
+        const playbookId = parsed.values.playbook!;
+        const entry = PLAYBOOK_CATALOG.find((item) => item.playbook_id === playbookId);
+        if (!entry) throw new InputError("unknown_playbook", `unknown playbook: ${playbookId}`);
+        process.stdout.write(`${stableStringify(entry)}\n`);
+        return 0;
+      }
+      const ruleId = parsed.values.rule;
+      if (ruleId && !RULES.some((rule) => rule.id === ruleId)) {
+        throw new InputError("unknown_rule", `unknown rule: ${ruleId}`);
+      }
+      const entries = PLAYBOOK_CATALOG
+        .filter((entry) => !ruleId || entry.applicable_rule_ids.includes(ruleId))
+        .sort((left, right) => left.playbook_id.localeCompare(right.playbook_id));
+      process.stdout.write(`${stableStringify(entries)}\n`);
+      return 0;
+    }
+
     if (command === "self-test") {
       const { runSelfTest, selfTestExitCode } = await import("@seg/app");
       const result = await runSelfTest();

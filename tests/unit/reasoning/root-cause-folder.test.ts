@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ExecutionRecord, Finding } from "@seg/core";
+import { selectPlaybook, type ExecutionRecord, type Finding } from "@seg/core";
 import { foldRootCauses, type ReasoningHunk } from "@seg/app";
 
 function finding(id: string, path: string, ruleId = "cluster.boilerplate-clone-wave"): Finding {
@@ -61,6 +61,12 @@ describe("root-cause folding and orthogonal preserve", () => {
     expect(new Set(cause.symptom_finding_ids).size).toBe(7);
     expect(cause.remediation_blueprint.ordered_steps.length).toBeGreaterThan(0);
     expect(cause.remediation_blueprint.formal_exit_assertion).not.toBe("");
+    const catalog = selectPlaybook({ ruleId: "cluster.boilerplate-clone-wave" });
+    for (const requirement of catalog.preserve_requirements) {
+      expect(cause.remediation_blueprint.preserve).toContain(requirement);
+    }
+    expect(cause.remediation_blueprint.preserve)
+      .toEqual([...new Set(cause.remediation_blueprint.preserve)].sort());
     expect(cause.commercial_playbook_slot.execution_mode).toBe("blueprint_only_no_code_mutation");
     expect(cause.commercial_playbook_slot.phenomenon_signature).toBeTruthy();
     for (const symptom of result.findings) {
@@ -135,5 +141,21 @@ describe("root-cause folding and orthogonal preserve", () => {
     expect(cloneCause.symptom_finding_ids).toEqual(["f1", "f2"]);
     expect(result.findings.find((item) => item.finding_id === "secret")!.folded_into_root_cause_id)
       .toBeUndefined();
+  });
+
+  it("keeps the phenomenon signature stable when the canonical target changes", () => {
+    const findings = [finding("f1", "src/a/store.ts"), finding("f2", "src/b/store.ts")];
+    const fold = (target: string) => foldRootCauses({
+      findings,
+      graph: {
+        edges: ["src/a/store.ts", "src/b/store.ts"].map((from) => ({ from, to: target })),
+      },
+    }).root_causes[0]!;
+
+    const first = fold("src/first/runtime.ts");
+    const second = fold("src/second/runtime.ts");
+    expect(first.remediation_blueprint.canonical_target).toBe("src/first/runtime.ts");
+    expect(second.remediation_blueprint.canonical_target).toBe("src/second/runtime.ts");
+    expect(second.commercial_playbook_slot).toEqual(first.commercial_playbook_slot);
   });
 });

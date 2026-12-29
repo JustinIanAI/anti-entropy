@@ -6,6 +6,7 @@ export * from "./ast/level-b.js";
 export * from "./contracts/report-semantics.js";
 export * from "./contracts/serialization.js";
 export * from "./rules/registry.js";
+export * from "./rules/playbooks.js";
 export * from "./diff/classify.js";
 export * from "./diff/numstat.js";
 export * from "./diff/pollution.js";
