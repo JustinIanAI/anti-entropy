@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seg.local/schemas/seg-architecture-v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "project", "layers"],
+  "properties": {
+    "schema_version": { "const": "seg_architecture_v1" },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "behavioral_prose_globs": { "$ref": "#/$defs/stringList" },
+        "coverage_entrypoints": { "$ref": "#/$defs/stringList" }
+      }
+    },
+    "layers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "paths"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "owner": { "type": "string", "minLength": 1 },
+          "paths": { "$ref": "#/$defs/stringList" },
+          "may_depend_on": { "$ref": "#/$defs/stringList" },
+          "never_cut": { "type": "boolean" },
+          "forbid_io_imports": { "type": "boolean" },
+          "file_code_lines_warning": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "formal_invariants": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "non_bypass_gateways": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "from_layers", "protected_sink_pattern", "must_pass_through"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "from_layers": { "$ref": "#/$defs/stringList" },
+              "protected_sink_pattern": { "type": "string", "minLength": 1 },
+              "must_pass_through": { "$ref": "#/$defs/stringList" }
+            }
+          }
+        },
+        "contract_symmetries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "kind", "left_const", "right_const"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "kind": { "enum": ["numeric_le", "enum_set_equal"] },
+              "left_const": { "type": "string", "minLength": 1 },
+              "right_const": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "upstream_catalogs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["namespace", "snapshot_path"],
+        "properties": {
+          "namespace": { "type": "string", "minLength": 1 },
+          "snapshot_path": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "stringList": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    }
+  }
+}

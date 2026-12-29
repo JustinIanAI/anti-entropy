@@ -1,0 +1,1185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seg.local/schemas/seg-protocols-v1.0.schema.json",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/seg_evaluation_report_v1"
+    },
+    {
+      "$ref": "#/$defs/seg_queue_view_v1"
+    },
+    {
+      "$ref": "#/$defs/workflow_delivery_view_v1"
+    },
+    {
+      "$ref": "#/$defs/seg_upstream_catalog_v1"
+    },
+    {
+      "$ref": "#/$defs/seg_llm_adjudication_v1"
+    },
+    {
+      "$ref": "#/$defs/seg_citation_check_v1"
+    }
+  ],
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "uniqueStringList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/nonEmptyString"
+      },
+      "uniqueItems": true
+    },
+    "nullableOid": {
+      "oneOf": [
+        {
+          "type": "string",
+          "$ref": "#/$defs/nonEmptyString",
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "snapshotBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshot_id",
+        "repository",
+        "config_base_oid",
+        "diff_base_oid",
+        "target_kind",
+        "target_content_oid",
+        "captured_at"
+      ],
+      "properties": {
+        "snapshot_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "repository": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "config_base_oid": {
+          "$ref": "#/$defs/nullableOid"
+        },
+        "diff_base_oid": {
+          "$ref": "#/$defs/nullableOid"
+        },
+        "target_kind": {
+          "enum": [
+            "remote_pr_head",
+            "commit",
+            "staged",
+            "worktree",
+            "integration_tree",
+            "intent_only"
+          ]
+        },
+        "target_content_oid": {
+          "$ref": "#/$defs/nullableOid"
+        },
+        "pr_goal_anchor": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "captured_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "diffBucket": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files",
+        "additions",
+        "deletions",
+        "net_additions"
+      ],
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "additions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "deletions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "net_additions": {
+          "type": "integer"
+        }
+      }
+    },
+    "evidenceAnchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evidence_id",
+        "role",
+        "kind",
+        "uri",
+        "revision",
+        "locator"
+      ],
+      "properties": {
+        "evidence_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "role": {
+          "enum": [
+            "supporting",
+            "counter",
+            "missing"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "code_symbol",
+            "file_range",
+            "in_flight_pr",
+            "worktree",
+            "spec_doc",
+            "upstream_catalog",
+            "native_receipt",
+            "formal_invariant"
+          ]
+        },
+        "uri": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "revision": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "locator": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "blob_oid": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "ast_jaccard": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "remediationBlueprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical_target",
+        "strategy_summary",
+        "ordered_steps",
+        "preserve",
+        "formal_exit_assertion"
+      ],
+      "properties": {
+        "canonical_target": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "strategy_summary": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "ordered_steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "preserve": {
+          "$ref": "#/$defs/uniqueStringList"
+        },
+        "formal_exit_assertion": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "rootCauseNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root_cause_id",
+        "level",
+        "category",
+        "severity",
+        "title",
+        "causal_explanation",
+        "symptom_finding_ids",
+        "remediation_blueprint",
+        "commercial_playbook_slot"
+      ],
+      "properties": {
+        "root_cause_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "level": {
+          "enum": [
+            "L0_ARCHITECTURE",
+            "L1_MODULE_CONTRACT"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "pattern": "^E([1-9]|1[0-2])$"
+        },
+        "severity": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2",
+            "S3"
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "causal_explanation": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "formal_counterexample": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "symptom_finding_ids": {
+          "$ref": "#/$defs/uniqueStringList"
+        },
+        "remediation_blueprint": {
+          "$ref": "#/$defs/remediationBlueprint"
+        },
+        "commercial_playbook_slot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "phenomenon_signature",
+            "playbook_id",
+            "execution_mode"
+          ],
+          "properties": {
+            "phenomenon_signature": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "playbook_id": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "execution_mode": {
+              "const": "blueprint_only_no_code_mutation"
+            }
+          }
+        }
+      }
+    },
+    "ambiguousObligation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "obligation_id",
+        "tree_node_id",
+        "question_for_host_llm",
+        "goal_alignment_check",
+        "slice_bytes",
+        "candidate_locators"
+      ],
+      "properties": {
+        "obligation_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "tree_node_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "question_for_host_llm": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "goal_alignment_check": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "slice_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10240
+        },
+        "candidate_locators": {
+          "$ref": "#/$defs/uniqueStringList"
+        }
+      }
+    },
+    "segFinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "finding_id",
+        "fingerprint",
+        "rule_id",
+        "rule_version",
+        "rule_lifecycle",
+        "tree_level",
+        "category",
+        "secondary_categories",
+        "severity",
+        "basis",
+        "analysis_method",
+        "title",
+        "evidence",
+        "preserve"
+      ],
+      "properties": {
+        "finding_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^seg-fp1-[0-9a-f]{16}$"
+        },
+        "rule_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "rule_version": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "rule_lifecycle": {
+          "enum": [
+            "proposed",
+            "shadow",
+            "advisory_review",
+            "convergence_digest",
+            "deprecated"
+          ]
+        },
+        "tree_level": {
+          "enum": [
+            "L0",
+            "L1",
+            "L2"
+          ]
+        },
+        "folded_into_root_cause_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "category": {
+          "type": "string",
+          "pattern": "^E([1-9]|1[0-2])$"
+        },
+        "secondary_categories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^E([1-9]|1[0-2])$"
+          },
+          "uniqueItems": true
+        },
+        "severity": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2",
+            "S3"
+          ]
+        },
+        "basis": {
+          "enum": [
+            "formal_proof",
+            "deterministic_fact",
+            "structural_candidate",
+            "insufficient"
+          ]
+        },
+        "analysis_method": {
+          "enum": [
+            "formal_datalog",
+            "monotonic_diff",
+            "deterministic_l0",
+            "deterministic_la",
+            "deterministic_lb",
+            "prose_ast"
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/evidenceAnchor"
+          }
+        },
+        "preserve": {
+          "$ref": "#/$defs/uniqueStringList"
+        }
+      }
+    },
+    "seg_evaluation_report_v1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "engine_version",
+        "bypass_contract",
+        "mode",
+        "analysis_status",
+        "snapshot",
+        "verify_tree_summary",
+        "foundation_exemption_applied",
+        "diff_buckets",
+        "data_completeness",
+        "missing",
+        "root_causes",
+        "findings",
+        "ambiguous_obligations",
+        "detector_errors",
+        "guidance"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "seg_evaluation_report_v1"
+        },
+        "engine_version": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "bypass_contract": {
+          "const": "non_blocking_exit_0"
+        },
+        "mode": {
+          "enum": [
+            "shadow",
+            "advisory_review",
+            "convergence_digest"
+          ]
+        },
+        "analysis_status": {
+          "enum": [
+            "clean",
+            "entropy_detected",
+            "ambiguous_needs_host_llm",
+            "input_error"
+          ]
+        },
+        "snapshot": {
+          "$ref": "#/$defs/snapshotBinding"
+        },
+        "verify_tree_summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "total_nodes",
+            "pruned_clean_nodes",
+            "verified_fact_nodes",
+            "ambiguous_slice_nodes"
+          ],
+          "properties": {
+            "total_nodes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "pruned_clean_nodes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "verified_fact_nodes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "ambiguous_slice_nodes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "foundation_exemption_applied": {
+          "type": "boolean"
+        },
+        "diff_buckets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "production_code",
+            "behavioral_prose",
+            "test_code",
+            "spec_docs",
+            "mechanical_caller_migration"
+          ],
+          "properties": {
+            "production_code": {
+              "$ref": "#/$defs/diffBucket"
+            },
+            "behavioral_prose": {
+              "$ref": "#/$defs/diffBucket"
+            },
+            "test_code": {
+              "$ref": "#/$defs/diffBucket"
+            },
+            "spec_docs": {
+              "$ref": "#/$defs/diffBucket"
+            },
+            "mechanical_caller_migration": {
+              "$ref": "#/$defs/diffBucket"
+            }
+          }
+        },
+        "data_completeness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "git_trees",
+            "formal_graph",
+            "lang_level_a",
+            "lang_level_b",
+            "open_pr_queue",
+            "native_receipts",
+            "entrypoint_coverage_ratio",
+            "not_measured"
+          ],
+          "properties": {
+            "git_trees": {
+              "enum": [
+                "full",
+                "partial"
+              ]
+            },
+            "formal_graph": {
+              "enum": [
+                "full",
+                "partial"
+              ]
+            },
+            "lang_level_a": {
+              "enum": [
+                "full",
+                "partial"
+              ]
+            },
+            "lang_level_b": {
+              "enum": [
+                "full",
+                "partial",
+                "off"
+              ]
+            },
+            "open_pr_queue": {
+              "enum": [
+                "full",
+                "partial",
+                "stale",
+                "unavailable"
+              ]
+            },
+            "native_receipts": {
+              "enum": [
+                "consumed",
+                "partial",
+                "unavailable",
+                "off"
+              ]
+            },
+            "entrypoint_coverage_ratio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "not_measured": {
+              "$ref": "#/$defs/uniqueStringList"
+            }
+          }
+        },
+        "missing": {
+          "$ref": "#/$defs/uniqueStringList"
+        },
+        "root_causes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rootCauseNode"
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/segFinding"
+          }
+        },
+        "ambiguous_obligations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ambiguousObligation"
+          }
+        },
+        "detector_errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "detector_id",
+              "message"
+            ],
+            "properties": {
+              "detector_id": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "message": {
+                "$ref": "#/$defs/nonEmptyString"
+              }
+            }
+          }
+        },
+        "guidance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "recommended_route",
+            "summary"
+          ],
+          "properties": {
+            "recommended_route": {
+              "enum": [
+                "no_action",
+                "reuse_canonical",
+                "wait_or_stack_foundation",
+                "emit_review_comment",
+                "queue_convergence_ticket",
+                "host_llm_adjudicate",
+                "fix_input_source"
+              ]
+            },
+            "summary": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "cli_followup": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "telemetry": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "formal_solver_ms",
+            "verify_tree_total_ms"
+          ],
+          "properties": {
+            "formal_solver_ms": {
+              "type": "number",
+              "minimum": 0
+            },
+            "verify_tree_total_ms": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "properties": {
+                  "snapshot": {
+                    "type": "object",
+                    "properties": {
+                      "config_base_oid": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "config_base_oid"
+                    ]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "snapshot": {
+                    "type": "object",
+                    "properties": {
+                      "diff_base_oid": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "diff_base_oid"
+                    ]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "snapshot": {
+                    "type": "object",
+                    "properties": {
+                      "target_content_oid": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "target_content_oid"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "analysis_status": {
+                "const": "input_error"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "seg_queue_view_v1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "snapshot_id",
+        "base_oid",
+        "as_of",
+        "coverage",
+        "missing",
+        "changes",
+        "edges",
+        "preserve",
+        "sequence"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "seg_queue_view_v1"
+        },
+        "snapshot_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "base_oid": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "as_of": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "coverage": {
+          "enum": [
+            "full",
+            "partial",
+            "stale",
+            "unavailable"
+          ]
+        },
+        "missing": {
+          "$ref": "#/$defs/uniqueStringList"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "source_kind",
+              "target_content_oid",
+              "role",
+              "health"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "source_kind": {
+                "enum": [
+                  "remote_pr",
+                  "local_worktree"
+                ]
+              },
+              "target_content_oid": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "role": {
+                "enum": [
+                  "foundation",
+                  "point_fix",
+                  "consumer",
+                  "independent",
+                  "unknown"
+                ]
+              },
+              "health": {
+                "enum": [
+                  "ready",
+                  "blocked",
+                  "unknown"
+                ]
+              },
+              "health_evidence_ref": {
+                "$ref": "#/$defs/nonEmptyString"
+              }
+            }
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to",
+              "kind",
+              "refs"
+            ],
+            "properties": {
+              "from": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "to": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "kind": {
+                "enum": [
+                  "clone_candidate",
+                  "depends_on",
+                  "symbol_collision",
+                  "topic_overlap",
+                  "co_touch"
+                ]
+              },
+              "refs": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/nonEmptyString"
+                },
+                "uniqueItems": true
+              }
+            }
+          }
+        },
+        "preserve": {
+          "$ref": "#/$defs/uniqueStringList"
+        },
+        "sequence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        }
+      }
+    },
+    "workflow_delivery_view_v1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "feature_id",
+        "contract_ref",
+        "integration_snapshot_id",
+        "items",
+        "readiness",
+        "next_action"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "workflow_delivery_view_v1"
+        },
+        "feature_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "contract_ref": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "integration_snapshot_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ac_id",
+              "freshness",
+              "result",
+              "refs"
+            ],
+            "properties": {
+              "ac_id": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "freshness": {
+                "enum": [
+                  "current",
+                  "stale",
+                  "unknown"
+                ]
+              },
+              "result": {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "blocked",
+                  "not_run",
+                  "unverified"
+                ]
+              },
+              "refs": {
+                "$ref": "#/$defs/uniqueStringList"
+              }
+            }
+          }
+        },
+        "readiness": {
+          "enum": [
+            "unmet",
+            "unknown",
+            "ready_for_acceptance"
+          ]
+        },
+        "next_action": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "seg_upstream_catalog_v1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "namespace",
+        "source_repository",
+        "exported_at_revision",
+        "capabilities"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "seg_upstream_catalog_v1"
+        },
+        "namespace": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "source_repository": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "exported_at_revision": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "capability_id",
+              "status",
+              "entry_protocols",
+              "cli_entrypoints",
+              "summary"
+            ],
+            "properties": {
+              "capability_id": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "in_flight",
+                  "retiring",
+                  "retired"
+                ]
+              },
+              "entry_protocols": {
+                "$ref": "#/$defs/uniqueStringList"
+              },
+              "cli_entrypoints": {
+                "$ref": "#/$defs/uniqueStringList"
+              },
+              "summary": {
+                "$ref": "#/$defs/nonEmptyString"
+              }
+            }
+          }
+        }
+      }
+    },
+    "citationLocator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "citation_id"
+      ],
+      "properties": {
+        "citation_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "path": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "revision": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "symbol": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "start_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pr_number": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "resolvedCitationAnchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "revision"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "revision": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "symbol": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "start_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pr_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "blob_oid": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "seg_llm_adjudication_v1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "snapshot_id",
+        "citations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "seg_llm_adjudication_v1"
+        },
+        "snapshot_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "citations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/citationLocator"
+          }
+        }
+      }
+    },
+    "seg_citation_check_v1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "snapshot_id",
+        "all_valid",
+        "citations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "seg_citation_check_v1"
+        },
+        "snapshot_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "all_valid": {
+          "type": "boolean"
+        },
+        "citations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "citation_id",
+              "valid"
+            ],
+            "properties": {
+              "citation_id": {
+                "$ref": "#/$defs/nonEmptyString"
+              },
+              "valid": {
+                "type": "boolean"
+              },
+              "resolved_anchor": {
+                "$ref": "#/$defs/resolvedCitationAnchor"
+              },
+              "reason": {
+                "$ref": "#/$defs/nonEmptyString"
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "valid": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "valid"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "resolved_anchor": {
+                      "$ref": "#/$defs/resolvedCitationAnchor"
+                    }
+                  },
+                  "required": [
+                    "resolved_anchor"
+                  ]
+                },
+                "else": {
+                  "properties": {
+                    "reason": {
+                      "$ref": "#/$defs/nonEmptyString"
+                    }
+                  },
+                  "required": [
+                    "reason"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

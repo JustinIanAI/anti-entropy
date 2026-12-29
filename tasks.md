@@ -5,9 +5,9 @@
 - [x] T01 初始化 TypeScript monorepo 与测试闭环
   - 验证：8/8 测试通过，typecheck/build 通过；基线提交 `1119ed2`，私有远端 `JustinIanAI/anti-entropy` 已创建
   - 状态：✅
-- [ ] T02 提取可执行 Schema 并完成契约澄清
-  - 验证：有效样例通过、负例拒绝、语义交叉引用守恒
-  - 状态：⏳
+- [x] T02 提取可执行 Schema 并完成契约澄清
+  - 验证：31/31 测试通过；04 全部 JSON/YAML 样例、负例、可空 OID、引用协议、DAG 与 10KB 总包约束通过；schema:check/typecheck/build 通过
+  - 状态：✅
 - [ ] T03 CLI 外壳、确定性序列化与规则注册表
   - 验证：Exit 0 / strict、24 条规则、确定性、rule demote 隔离
   - 状态：⏳

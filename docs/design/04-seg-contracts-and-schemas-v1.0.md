@@ -163,11 +163,15 @@ module_ratchet:
 
 ## 2. 统一机器协议 JSON Schema（V1.0 · 单一可执行权威源）
 
-覆盖全部 4 类机器协议对象：
+覆盖全部 6 类机器协议对象：
 1. `seg_evaluation_report_v1`：`EntropyVerifyTree` 分层诊断报告（含 `verify_tree_summary`、顶层根因折叠 `root_causes[]`、只读 `remediation_blueprint`、商业化预留槽 `commercial_playbook_slot` 与宿主 LLM 最小证明义务 `ambiguous_obligations[]`）；
 2. `seg_queue_view_v1`：跨 PR 与本地 Worktree 分时队列关系与独立修复保护视图；
 3. `workflow_delivery_view_v1`：Workflow 按 AC 逐项只读交付视图；
-4. `seg_upstream_catalog_v1`：上游核心仓只读能力目录导出快照。
+4. `seg_upstream_catalog_v1`：上游核心仓只读能力目录导出快照；
+5. `seg_llm_adjudication_v1`：宿主/Code Review LLM 待反查引用输入；
+6. `seg_citation_check_v1`：逐项物理锚点反查结果。
+
+未解析的 `config_base_oid`、`diff_base_oid`、`target_content_oid` 使用 `null`，且只能出现在 `input_error` 报告中，禁止以全零或伪造 OID 绑定成功。每个 `ambiguous_obligations[]` 切片及其整个数组的 UTF-8 JSON 总包均不得超过 10240 字节；超限项由应用层确定性移入 `data_completeness.not_measured[]`。PR 评论/advisory 投影最多展示 3 条顶层根因，但完整 JSON 诊断不得因此丢弃 finding 或证据。
 
 ### 2.1 统一可执行 JSON Schema（Draft 2020-12）
 
@@ -179,7 +183,9 @@ module_ratchet:
     { "$ref": "#/$defs/seg_evaluation_report_v1" },
     { "$ref": "#/$defs/seg_queue_view_v1" },
     { "$ref": "#/$defs/workflow_delivery_view_v1" },
-    { "$ref": "#/$defs/seg_upstream_catalog_v1" }
+    { "$ref": "#/$defs/seg_upstream_catalog_v1" },
+    { "$ref": "#/$defs/seg_llm_adjudication_v1" },
+    { "$ref": "#/$defs/seg_citation_check_v1" }
   ],
   "$defs": {
     "nonEmptyString": { "type": "string", "minLength": 1 },
@@ -188,6 +194,12 @@ module_ratchet:
       "items": { "$ref": "#/$defs/nonEmptyString" },
       "uniqueItems": true
     },
+    "nullableOid": {
+      "oneOf": [
+        { "type": "string", "$ref": "#/$defs/nonEmptyString", "pattern": "^[0-9a-f]{40,64}$" },
+        { "type": "null" }
+      ]
+    },
     "snapshotBinding": {
       "type": "object",
       "additionalProperties": false,
@@ -195,10 +207,10 @@ module_ratchet:
       "properties": {
         "snapshot_id": { "$ref": "#/$defs/nonEmptyString" },
         "repository": { "$ref": "#/$defs/nonEmptyString" },
-        "config_base_oid": { "$ref": "#/$defs/nonEmptyString" },
-        "diff_base_oid": { "$ref": "#/$defs/nonEmptyString" },
+        "config_base_oid": { "$ref": "#/$defs/nullableOid" },
+        "diff_base_oid": { "$ref": "#/$defs/nullableOid" },
         "target_kind": { "enum": ["remote_pr_head", "commit", "staged", "worktree", "integration_tree", "intent_only"] },
-        "target_content_oid": { "$ref": "#/$defs/nonEmptyString" },
+        "target_content_oid": { "$ref": "#/$defs/nullableOid" },
         "pr_goal_anchor": { "$ref": "#/$defs/nonEmptyString" },
         "captured_at": { "type": "string", "format": "date-time" }
       }
@@ -403,7 +415,19 @@ module_ratchet:
             "verify_tree_total_ms": { "type": "number", "minimum": 0 }
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              { "properties": { "snapshot": { "type": "object", "properties": { "config_base_oid": { "type": "null" } }, "required": ["config_base_oid"] } } },
+              { "properties": { "snapshot": { "type": "object", "properties": { "diff_base_oid": { "type": "null" } }, "required": ["diff_base_oid"] } } },
+              { "properties": { "snapshot": { "type": "object", "properties": { "target_content_oid": { "type": "null" } }, "required": ["target_content_oid"] } } }
+            ]
+          },
+          "then": { "properties": { "analysis_status": { "const": "input_error" } } }
+        }
+      ]
     },
     "seg_queue_view_v1": {
       "type": "object",
@@ -500,6 +524,81 @@ module_ratchet:
               "cli_entrypoints": { "$ref": "#/$defs/uniqueStringList" },
               "summary": { "$ref": "#/$defs/nonEmptyString" }
             }
+          }
+        }
+      }
+    },
+    "citationLocator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["citation_id"],
+      "properties": {
+        "citation_id": { "$ref": "#/$defs/nonEmptyString" },
+        "path": { "$ref": "#/$defs/nonEmptyString" },
+        "revision": { "$ref": "#/$defs/nonEmptyString" },
+        "symbol": { "$ref": "#/$defs/nonEmptyString" },
+        "start_line": { "type": "integer", "minimum": 1 },
+        "end_line": { "type": "integer", "minimum": 1 },
+        "pr_number": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "resolvedCitationAnchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "revision"],
+      "properties": {
+        "path": { "$ref": "#/$defs/nonEmptyString" },
+        "revision": { "$ref": "#/$defs/nonEmptyString" },
+        "symbol": { "$ref": "#/$defs/nonEmptyString" },
+        "start_line": { "type": "integer", "minimum": 1 },
+        "end_line": { "type": "integer", "minimum": 1 },
+        "pr_number": { "type": "integer", "minimum": 1 },
+        "blob_oid": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "seg_llm_adjudication_v1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "snapshot_id", "citations"],
+      "properties": {
+        "schema_version": { "const": "seg_llm_adjudication_v1" },
+        "snapshot_id": { "$ref": "#/$defs/nonEmptyString" },
+        "citations": { "type": "array", "items": { "$ref": "#/$defs/citationLocator" } }
+      }
+    },
+    "seg_citation_check_v1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "snapshot_id", "all_valid", "citations"],
+      "properties": {
+        "schema_version": { "const": "seg_citation_check_v1" },
+        "snapshot_id": { "$ref": "#/$defs/nonEmptyString" },
+        "all_valid": { "type": "boolean" },
+        "citations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["citation_id", "valid"],
+            "properties": {
+              "citation_id": { "$ref": "#/$defs/nonEmptyString" },
+              "valid": { "type": "boolean" },
+              "resolved_anchor": { "$ref": "#/$defs/resolvedCitationAnchor" },
+              "reason": { "$ref": "#/$defs/nonEmptyString" }
+            },
+            "allOf": [
+              {
+                "if": { "properties": { "valid": { "const": true } }, "required": ["valid"] },
+                "then": {
+                  "properties": { "resolved_anchor": { "$ref": "#/$defs/resolvedCitationAnchor" } },
+                  "required": ["resolved_anchor"]
+                },
+                "else": {
+                  "properties": { "reason": { "$ref": "#/$defs/nonEmptyString" } },
+                  "required": ["reason"]
+                }
+              }
+            ]
           }
         }
       }
@@ -725,6 +824,9 @@ seg digest build [--since 14d] --format markdown
 # 6. 一键安装多宿主插件壳（超薄 Skills + 非阻塞 Git Hooks）与引擎严格自测
 seg plugin install --host <claude|codex|antigravity|cursor|generic> [--with-git-hooks]
 seg self-test --strict-self-check
+
+# 7. 紧急降级：仅写入 <git-common-dir>/seg/rule-overrides.json，下一次调用生效
+seg rule demote --rule <rule-id> --reason <text> --format json
 ```
 
 ### 3.2 3 个 `<= 400 B` 超薄 Skill 模板（常驻描述合计 `293 B`）

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seg.local/schemas/seg-budgets-v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version"],
+  "properties": {
+    "schema_version": { "const": "seg_budgets_v1" },
+    "fast_lane": { "$ref": "#/$defs/counts" },
+    "scope_drift_alert": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_commits_per_pr": { "type": "integer", "minimum": 1 },
+        "max_production_net_additions": { "type": "integer", "minimum": 0 },
+        "max_non_mechanical_files": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "foundation_convergence_exemption": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "min_caller_files_migrated": { "type": "integer", "minimum": 1 },
+        "require_net_boilerplate_reduction": { "type": "boolean" }
+      }
+    },
+    "convergence_digest_trigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_occurrences_across_prs": { "type": "integer", "minimum": 1 },
+        "max_top_root_causes_per_pr_comment": { "type": "integer", "minimum": 1, "maximum": 3 }
+      }
+    },
+    "prose_and_docs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seg_host_cold_start_max_bytes": { "type": "integer", "minimum": 1 },
+        "repo_root_agents_md_warn_bytes": { "type": "integer", "minimum": 1 },
+        "skill_entry_max_bytes": { "type": "integer", "minimum": 1 },
+        "active_adr_warn_count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "module_ratchet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base_authorized_splits": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "type": "string", "minLength": 1 },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path", "expires"],
+                "properties": {
+                  "path": { "type": "string", "minLength": 1 },
+                  "expires": { "type": "string", "minLength": 1 },
+                  "reason": { "type": "string", "minLength": 1 },
+                  "split_into": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            ]
+          }
+        },
+        "ceilings": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "max_code_lines": { "type": "integer", "minimum": 1 },
+              "max_functions": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_production_files": { "type": "integer", "minimum": 1 },
+        "max_production_net_additions": { "type": "integer", "minimum": 0 },
+        "max_production_deletions": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}
