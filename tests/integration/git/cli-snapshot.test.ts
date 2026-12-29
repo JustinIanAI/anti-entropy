@@ -79,6 +79,25 @@ describe("check/preflight snapshot CLI", () => {
     }
   });
 
+  it("adds conservative diff buckets and schema-valid findings to successful check output", () => {
+    const sandbox = new GitSandbox();
+    const base = sandbox.head();
+    sandbox.write("src/feature.ts", "export const feature = true;\n");
+    sandbox.write(".seg/receipts/current.json", `{"bound_head":"${base}"}\n`);
+    sandbox.commitAll("feature and receipt");
+
+    const result = runCli("check", sandbox.cwd, baseArgs(base));
+    expect(result.status, result.stderr).toBe(0);
+    const output = JSON.parse(result.stdout);
+    expect(output.analysis_status).toBe("snapshot_ready");
+    expect(output.diff_buckets.production_code.files).toBe(1);
+    expect(output.diff_buckets.production_code.additions).toBe(1);
+    expect(output.findings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ rule_id: "gov.policy-or-baseline-mutation" }),
+      expect.objectContaining({ rule_id: "pollute.runtime-or-secret-tracked" }),
+    ]));
+  });
+
   it("reports remote HEAD drift as input_error instead of an uncaught exception", () => {
     const sandbox = new GitSandbox();
     const previous = sandbox.head();

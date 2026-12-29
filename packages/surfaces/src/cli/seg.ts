@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
-import { InputError, demoteRule, inspectSnapshot, type SnapshotRequest } from "@seg/app";
+import { InputError, analyzeDiff, demoteRule, inspectSnapshot, type SnapshotRequest } from "@seg/app";
 import { RULES, SEG_VERSION, stableStringify } from "@seg/core";
 
 const USAGE = `seg <command> [options]
@@ -118,11 +118,22 @@ async function main(): Promise<number> {
         intent: parsed.values.intent,
       });
       if (result.ok) {
+        if (!result.snapshot.diff_base_oid || !result.snapshot.target_content_oid) {
+          throw new Error("valid snapshot is missing immutable diff OIDs");
+        }
+        const analysis = analyzeDiff({
+          cwd: parsed.values.cwd ?? process.cwd(),
+          diffBaseOid: result.snapshot.diff_base_oid,
+          targetOid: result.snapshot.target_content_oid,
+          config: result.config,
+        });
         process.stdout.write(`${stableStringify({
           schema_version: "seg_snapshot_result_v1",
           analysis_status: "snapshot_ready",
           snapshot: result.snapshot,
           config: result.config,
+          diff_buckets: analysis.diff_buckets,
+          findings: analysis.findings,
         })}\n`);
         return 0;
       }
