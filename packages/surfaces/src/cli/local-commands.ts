@@ -54,11 +54,15 @@ export async function runQueueInspect(parsed: ParsedCli): Promise<number> {
   if (parsed.positionals[1] !== "inspect") throw new UsageError("queue requires inspect");
   const values = parsed.values;
   const cwd = values.cwd ?? process.cwd();
-  const asOf = values["as-of"] ?? new Date().toISOString();
-  if (Number.isNaN(Date.parse(asOf))) throw new InputError("invalid_as_of", "--as-of must be an RFC3339 timestamp");
-  if (values.input && (values.github || values.worktrees)) {
-    throw new InputError("ambiguous_queue_source", "--input cannot be combined with --github or --worktrees");
+  let data: LocalQueueInput | undefined;
+  if (values.input) {
+    const parsedInput = readJson(cwd, values.input);
+    if (Array.isArray(parsedInput)) data = { changes: parsedInput as LocalQueueInput["changes"] };
+    else if (parsedInput && typeof parsedInput === "object") data = parsedInput as LocalQueueInput;
+    else throw new InputError("invalid_queue", "queue input must be an object or change array");
   }
+  const asOf = values["as-of"] ?? data?.as_of ?? new Date().toISOString();
+  if (Number.isNaN(Date.parse(asOf))) throw new InputError("invalid_as_of", "as_of must be an RFC3339 timestamp");
   let queue: ReturnType<typeof inspectLocalQueue>;
   if (values.github || values.worktrees) {
     const collections: SourceCollection[] = [];
@@ -77,15 +81,12 @@ export async function runQueueInspect(parsed: ParsedCli): Promise<number> {
       const inventory = inspectWorktrees({ cwd, asOf });
       collections.push(values.github ? inventory : { ...inventory, missing: [...inventory.missing, "open_pr_queue"] });
     }
-    queue = inspectLocalQueue({ collection: combineSourceCollections(asOf, collections), asOf });
+    queue = inspectLocalQueue({
+      ...(data ? { data } : {}),
+      collection: combineSourceCollections(asOf, collections),
+      asOf,
+    });
   } else {
-    let data: LocalQueueInput | undefined;
-    if (values.input) {
-      const parsedInput = readJson(cwd, values.input);
-      if (Array.isArray(parsedInput)) data = { changes: parsedInput as LocalQueueInput["changes"] };
-      else if (parsedInput && typeof parsedInput === "object") data = parsedInput as LocalQueueInput;
-      else throw new InputError("invalid_queue", "queue input must be an object or change array");
-    }
     queue = inspectLocalQueue({ ...(data ? { data } : {}), asOf });
   }
   process.stdout.write(`${stableStringify(queue)}\n`);

@@ -448,7 +448,7 @@ module_ratchet:
             "required": ["id", "source_kind", "target_content_oid", "role", "health"],
             "properties": {
               "id": { "$ref": "#/$defs/nonEmptyString" },
-              "source_kind": { "enum": ["remote_pr", "local_worktree"] },
+              "source_kind": { "enum": ["remote_pr", "local_worktree", "local_input"] },
               "target_content_oid": { "$ref": "#/$defs/nonEmptyString" },
               "head_oid": { "$ref": "#/$defs/nonEmptyString" },
               "content_oid": { "type": ["string", "null"] },
@@ -460,9 +460,35 @@ module_ratchet:
               "pr_number": { "type": "integer", "minimum": 1 },
               "worktree_path": { "$ref": "#/$defs/nonEmptyString" },
               "dirty": { "type": "boolean" },
+              "base": { "$ref": "#/$defs/nonEmptyString" },
               "role": { "enum": ["foundation", "point_fix", "consumer", "independent", "unknown"] },
               "health": { "enum": ["ready", "blocked", "unknown"] },
-              "health_evidence_ref": { "$ref": "#/$defs/nonEmptyString" }
+              "health_evidence_ref": { "$ref": "#/$defs/nonEmptyString" },
+              "files": { "$ref": "#/$defs/uniqueStringList" },
+              "symbols": { "$ref": "#/$defs/uniqueStringList" },
+              "topics": { "$ref": "#/$defs/uniqueStringList" },
+              "depends_on": { "$ref": "#/$defs/uniqueStringList" },
+              "root_id": { "$ref": "#/$defs/nonEmptyString" },
+              "foundation_id": { "$ref": "#/$defs/nonEmptyString" },
+              "mixed": { "type": "boolean" },
+              "hunks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["path", "start", "end"],
+                  "properties": {
+                    "path": { "$ref": "#/$defs/nonEmptyString" },
+                    "start": { "type": "integer", "minimum": 0 },
+                    "end": { "type": "integer", "minimum": 0 },
+                    "symbols": { "$ref": "#/$defs/uniqueStringList" },
+                    "topics": { "$ref": "#/$defs/uniqueStringList" },
+                    "depends_on": { "$ref": "#/$defs/uniqueStringList" },
+                    "independent": { "type": "boolean" },
+                    "preserve": { "$ref": "#/$defs/uniqueStringList" }
+                  }
+                }
+              }
             }
           }
         },
@@ -482,6 +508,65 @@ module_ratchet:
         },
         "preserve": { "$ref": "#/$defs/uniqueStringList" },
         "sequence": { "type": "array", "items": { "$ref": "#/$defs/nonEmptyString" } },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "to", "relationship", "conflict", "refs"],
+            "properties": {
+              "from": { "$ref": "#/$defs/nonEmptyString" },
+              "to": { "$ref": "#/$defs/nonEmptyString" },
+              "relationship": { "enum": ["orthogonal", "conflict", "depends_on", "topic_overlap", "clone_candidate", "unknown"] },
+              "conflict": { "enum": ["none", "symbol_collision", "hunk_overlap", "unknown"] },
+              "refs": { "$ref": "#/$defs/uniqueStringList" }
+            }
+          }
+        },
+        "readiness": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "status", "reason"],
+            "properties": {
+              "id": { "$ref": "#/$defs/nonEmptyString" },
+              "status": { "enum": ["ready", "blocked", "unknown"] },
+              "reason": { "$ref": "#/$defs/nonEmptyString" }
+            }
+          }
+        },
+        "parallel_groups": { "type": "array", "items": { "$ref": "#/$defs/uniqueStringList" } },
+        "transitive_closure": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "to", "kind", "path", "refs"],
+            "properties": {
+              "from": { "$ref": "#/$defs/nonEmptyString" },
+              "to": { "$ref": "#/$defs/nonEmptyString" },
+              "kind": { "const": "depends_on" },
+              "path": { "type": "array", "minItems": 3, "items": { "$ref": "#/$defs/nonEmptyString" } },
+              "refs": { "$ref": "#/$defs/uniqueStringList" }
+            }
+          }
+        },
+        "fold_groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "key", "change_ids"],
+            "properties": {
+              "kind": { "enum": ["shared_root", "foundation"] },
+              "key": { "$ref": "#/$defs/nonEmptyString" },
+              "change_ids": { "$ref": "#/$defs/uniqueStringList" }
+            }
+          }
+        },
+        "mixed_changes": { "$ref": "#/$defs/uniqueStringList" },
+        "data_gaps": { "$ref": "#/$defs/uniqueStringList" },
         "errors": {
           "type": "array",
           "items": {

@@ -35,8 +35,10 @@ const cases = [
       "tests/integration/git/worktrees.test.ts",
       "tests/integration/cli/t13-queue-sources.test.ts",
       "tests/integration/git/volatile-completeness-cache.test.ts",
+      "tests/unit/queue-graph/queue-graph.test.ts",
+      "tests/integration/cli/t14-queue-graph.test.ts",
     ],
-    external: ["live GitHub queue evidence and real loopx writer receipt interoperability require external authorization; automated tests use local mocks and synthetic fixtures", "T14 transitive graphs, symbol collision and topic overlap are not implemented"],
+    external: ["live GitHub queue evidence and real loopx writer receipt interoperability require external authorization; automated tests use local mocks and synthetic fixtures", "historical PR replay is not claimed without the original PR snapshots"],
   },
   {
     id: "Q4",

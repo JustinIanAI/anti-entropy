@@ -47,9 +47,9 @@
 - [x] T13 GitHub ETag、Worktree 与原生收据适配器
   - 验证：237/237 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；本地 mock 覆盖 ETag/304、分页/限流/断网、同 head/content 去重与 refs 保留、多 worktree、收据七态及缓存挥发性字段隔离；真实 GitHub 与 loopx writer 互操作仍待授权
   - 状态：✅
-- [ ] T14 非传递队列图、符号碰撞与主题重叠
-  - 验证：直接边、正交 preserve、确定性 sequence、未知非无冲突
-  - 状态：⏳
+- [x] T14 非传递队列图、符号碰撞与主题重叠
+  - 验证：251/251 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；合成同文件正交 preserve、符号/hunk 冲突、直接依赖/主题/co-touch、A→B→C 不生成 A-C 直接边、unknown 与无冲突分离及确定性排序覆盖；历史 #12462/#12343 缺原始快照未冒充真实回放
+  - 状态：✅
 - [ ] T15 PreflightService 与在途底座复用
   - 验证：四阶段 as_of 路标、200ms、离线可用与数据缺口
   - 状态：⏳
