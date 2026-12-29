@@ -17,6 +17,7 @@
     "skills:sync": "node scripts/sync-skills.mjs",
     "skills:check": "node scripts/sync-skills.mjs --check",
     "arch:check": "node scripts/seg-arch-guard.mjs",
+    "eval:benchmark": "node scripts/evaluate-benchmark.mjs",
     "q:m0": "npm run performance:queue && node scripts/m0-acceptance.mjs",
     "performance:queue": "tsx --conditions development scripts/performance-queue.mjs",
     "performance:m0": "node --conditions=development --import tsx scripts/performance-m0.mjs",

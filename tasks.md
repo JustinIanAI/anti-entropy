@@ -66,8 +66,8 @@
   - 验证：347/347 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；2 PR 阈值边界、同 PR 多根因/重复/新旧 revision、14d/未来/as_of、坏报告与关键 partial 排除、输入重排稳定、Markdown 六要素、无数据及零 Git/GitHub 写调用覆盖；仅消费显式报告，不主动采集或建单
   - 状态：✅
 - [ ] T20 盲法消融、性能复核与 M2 准出
-  - 验证：仓外冻结留出集与净增益；外部证据不得伪造
-  - 状态：⏳
+  - 验证：374/374 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；manifest/顺序/标签哈希、预测完整性、TP/FP/FPR/folding/preserve/citation/P95/token 与 M1/M2 paired 消融覆盖；实测 formal 9.997ms、warm 45.231ms、preflight service 98.478ms、queue P95 6.114ms；合成样本 promotion_eligible=false，Level-B 保持默认 off
+  - 状态：⏸ 离线 harness/性能完成；真实仓外独立留出、标注研发分离、维护者盲评、宿主常驻零降分及 M2 净增益外部证据阻塞，未按完成勾选
 - [ ] T21 规则反馈窗口、晋升和一分钟降级
   - 验证：>15% 自动 shadow、边界/去重/过期/坏输入、其他规则不受影响
   - 状态：⏳
