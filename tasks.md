@@ -29,9 +29,9 @@
 - [x] T09 L1 文档、规模、棘轮与退场规则
   - 验证：169/169 通过（#235 默认 skip），typecheck/build/schema:check/diff-check 通过；覆盖真实死链与代码块排除、ADR/冷启动预算、规模棘轮、有效/过期/畸形授权、退休路径回流与合法历史提及、surface 厚度及报告/缓存接入
   - 状态：✅
-- [ ] T10 Level-A AST、克隆与测试质量检测
-  - 验证：7 处同构克隆、合法变体、安全断言与解析不足
-  - 状态：⏳
+- [x] T10 Level-A AST、克隆与测试质量检测
+  - 验证：182/182 通过（#235 默认 skip），typecheck/build/schema:check/diff-check 通过；7 文件同构克隆、变量归一、合法变体、空测试/skip/mock、never_cut 净删、语法/WASM/TSX 失败隔离及构建后外部 cwd 入口覆盖
+  - 状态：✅
 - [ ] T11 五维范围、收敛豁免、根因折叠与 10 KB 灰区包
   - 验证：Q5 豁免/扩围/preserve/折叠/总包限制/评论截断
   - 状态：⏳

@@ -17,7 +17,7 @@ export function evidencePath(finding: Finding): string {
   const prefix = `git:${evidence.revision}:`;
   return evidence.uri.startsWith(prefix)
     ? evidence.uri.slice(prefix.length)
-    : evidence.locator.replace(/:\d+$/, "");
+    : evidence.locator.replace(/:\d+(?:-\d+)?$/, "");
 }
 
 export function expectValidFinding(finding: Finding): void {

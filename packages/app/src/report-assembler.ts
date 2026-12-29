@@ -8,6 +8,7 @@ import {
   type SnapshotBinding,
 } from "@seg/core";
 import type { ArchitectureAnalysis } from "./architecture-types.js";
+import type { AstQualityAnalysis } from "./ast-types.js";
 import type { DiffAnalysis } from "./analyze-diff.js";
 
 export type DiffBuckets = DiffAnalysis["diff_buckets"];
@@ -18,6 +19,7 @@ export interface AssembleEvaluationReportRequest {
   records: readonly ExecutionRecord<unknown>[];
   diff?: Pick<DiffAnalysis, "diff_buckets" | "findings">;
   architecture?: Pick<ArchitectureAnalysis, "findings" | "not_measured" | "entrypoint_coverage">;
+  ast?: Pick<AstQualityAnalysis, "not_measured">;
   findings?: readonly Finding[];
   detectorErrors?: readonly DetectorError[];
   notMeasured?: readonly string[];
@@ -156,7 +158,9 @@ export function assembleEvaluationReport(
   const completeness: EvaluationReport["data_completeness"] = {
     git_trees: snapshotMissing.length > 0 ? "partial" : "full",
     formal_graph: notMeasured.length > 0 || dedupedErrors.length > 0 ? "partial" : "full",
-    lang_level_a: "partial",
+    lang_level_a: request.ast
+      ? (request.ast.not_measured.length > 0 ? "partial" : "full")
+      : "partial",
     lang_level_b: "off",
     open_pr_queue: "unavailable",
     native_receipts: "off",

@@ -11,7 +11,9 @@
     }
   },
   "dependencies": {
-    "@seg/core": "*"
+    "@seg/core": "*",
+    "tree-sitter-wasms": "^0.1.13",
+    "web-tree-sitter": "^0.22.6"
   },
   "scripts": {
     "build": "tsc -b",

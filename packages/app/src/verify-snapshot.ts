@@ -12,6 +12,8 @@ import {
   writeVerificationCache,
 } from "@seg/infra";
 import { analyzeArchitecture } from "./analyze-architecture.js";
+import { analyzeAstQuality } from "./analyze-ast-quality.js";
+import type { AstQualityAnalysis, AstQualityOptions } from "./ast-types.js";
 import type { ArchitectureAnalysis, AnalyzeArchitectureRequest } from "./architecture-types.js";
 import { analyzeDiff, type DiffAnalysis } from "./analyze-diff.js";
 import { analyzeL1Governance, type L1GovernanceAnalysis } from "./analyze-l1-governance.js";
@@ -34,6 +36,7 @@ export interface VerifySnapshotRequest {
   capturedAt?: string;
   asOf?: string;
   retiredPaths?: readonly string[];
+  astOptions?: AstQualityOptions;
   telemetry?: EvaluationReport["telemetry"];
   completeness?: ReportCompleteness;
   mode?: EvaluationReport["mode"];
@@ -49,6 +52,7 @@ const NODES: VerifyTreeNode[] = [
   { id: "diff_governance", level: "L0", depends_on: ["input_guard"], required: true },
   { id: "architecture_global", level: "L0", depends_on: ["input_guard"], required: true },
   { id: "l1_governance", level: "L1", depends_on: ["diff_governance"], required: true },
+  { id: "ast_level_a", level: "L0", depends_on: ["diff_governance"], required: true },
 ];
 
 function isCachedReport(value: unknown): value is EvaluationReport {
@@ -79,6 +83,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       mechanicalCallerGlobs: request.mechanicalCallerGlobs,
       asOf: request.asOf ?? request.capturedAt ?? snapshot.captured_at,
       retiredPaths: request.retiredPaths,
+      astOptions: request.astOptions ?? null,
     },
   });
   const ruleVersions = Object.fromEntries(RULES.map((rule) => [rule.id, rule.version]));
@@ -121,6 +126,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
   let diff: DiffAnalysis | undefined;
   let architecture: ArchitectureAnalysis | undefined;
   let l1: L1GovernanceAnalysis | undefined;
+  let ast: AstQualityAnalysis | undefined;
   const execution = await executeVerifyTree<Finding>(NODES, {
     changedPaths: request.changedPaths ?? [],
     externalInputDigest: request.externalInputDigest ?? snapshot.pr_goal_anchor,
@@ -163,6 +169,24 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       };
     }
 
+    if (node.id === "ast_level_a") {
+      ast = await analyzeAstQuality({
+        cwd: request.cwd,
+        targetOid,
+        diffBaseOid: snapshot.diff_base_oid!,
+        config,
+        ...(diff?.files ? { changes: diff.files } : { changedPaths: request.changedPaths }),
+        options: request.astOptions,
+      });
+      return {
+        outcome: ast.not_measured.length > 0 || ast.detector_errors.length > 0
+          ? "insufficient" as const
+          : "fact" as const,
+        findings: ast.findings,
+        not_measured: ast.not_measured,
+      };
+    }
+
     const run = await runDetectorSafely("architecture_global", () => {
       architecture = request.detectors?.architecture
         ? request.detectors.architecture()
@@ -190,9 +214,20 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
     requiredNodeIds: NODES.map((node) => node.id),
     diff,
     architecture,
-    findings: l1?.findings,
-    detectorErrors: [...execution.detector_errors, ...(l1?.detector_errors ?? [])],
-    notMeasured: [...execution.not_measured, ...(l1?.not_measured ?? []), ...cacheIssues, ...extraIssues],
+    ast,
+    findings: [...(l1?.findings ?? []), ...(ast?.findings ?? [])],
+    detectorErrors: [
+      ...execution.detector_errors,
+      ...(l1?.detector_errors ?? []),
+      ...(ast?.detector_errors ?? []),
+    ],
+    notMeasured: [
+      ...execution.not_measured,
+      ...(l1?.not_measured ?? []),
+      ...(ast?.not_measured ?? []),
+      ...cacheIssues,
+      ...extraIssues,
+    ],
     capturedAt: request.capturedAt,
     telemetry: request.telemetry,
     completeness: request.completeness,

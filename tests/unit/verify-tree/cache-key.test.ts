@@ -22,7 +22,7 @@ const request = {
 
 describe("verification cache identity", () => {
   it("is deterministic and changes for snapshot, input, config or rule-version changes", () => {
-    expect(VERIFICATION_CACHE_KEY_VERSION).toBe("seg_verify_cache_v2");
+    expect(VERIFICATION_CACHE_KEY_VERSION).toBe("seg_verify_cache_v3");
     const key = createVerificationCacheKey(request);
     expect(key).toMatch(/^[a-f0-9]{64}$/);
     expect(createVerificationCacheKey({ ...request })).toBe(key);
