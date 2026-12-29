@@ -57,7 +57,7 @@
   - 验证：285/285 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；PR head 缺失/本地新 head/分析中漂移均 fail-closed，11/11 合成幻觉锚点拦截，blob/revision/snapshot/PR/符号/行号反查、base-only 显式校验、最多 3 根因 Markdown 与完整 JSON 保留；mock 请求仅 GET，真实 GitHub 写回审计待 T17
   - 状态：✅
 - [ ] T17 M1 本地固定 revision、真实 PR 补采与 Shadow 验收
-  - 验证：30 个固定 PR 已纳入回放；原始只读根 28 PASS + #124/#136 UNAVAILABLE，临时补对象后 30/30 PASS，#235 真实仓 4/4；回放改用生产 merge-base 作为 diff_base 后，#11639 为 101 files/+9618/-5805、三项 API 差均 0，#124/#136 同样为 0；新增 20 个 clone cohort PR 全部 PASS，共 555 hunks/558 symbols，只证明确定性覆盖；真实首 50 PR（231 文件名、31 edges/30 relationships）P95 1.884ms、顺序无关，全量打开队列 336 PR/4 页无错误，真实条件请求观察到 304；仅最小 OID/计数/时间戳和脱敏聚合入库
+  - 验证：30 个固定 PR 已纳入回放；原始只读根 28 PASS + #124/#136 UNAVAILABLE，临时补对象后 30/30 PASS，#235 真实仓 4/4；回放改用生产 merge-base 作为 diff_base 后，#11639 为 101 files/+9618/-5805、三项 API 差均 0，#124/#136 同样为 0；新增 20 个 clone cohort PR 全部 PASS，共 555 hunks/558 symbols，只证明确定性覆盖；真实首 50 PR（231 文件名、31 edges/30 relationships）P95 1.884ms、顺序无关，全量打开队列 336 PR/4 页无错误，真实条件请求观察到 304；仅最小 OID/计数/时间戳和脱敏聚合入库；对 #12359 的完整不可变 `check` 因 base 缺 `.seg/architecture.yaml` 返回 `missing_config/input_error`，不能计作 Shadow clean 或 FP=0，真实 GitHub #12359 只读 `review-lens` 绑定与投影已跑通
   - 状态：⏸ 离线项完成；真实 Shadow/维护者盲评、loopx-workflow 适配器实际接入与联调、人工依赖/review ground truth 与业务观察证据外部阻塞，未按完成勾选
 - [x] T18 Level-B 精确引用与跨运行时词表对称
   - 验证：327/327 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；20 项语言无关引用表覆盖解构/遮蔽/别名/重导出/循环歧义/Python 相对导入，全树残留与 unresolved 并存、off/partial 不猜 clean、闭集双向漂移与 consumer-only 死字面量、缓存隔离覆盖；无重型默认 LSP/二进制依赖
