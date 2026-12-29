@@ -1,0 +1,206 @@
+{
+  "schema_version": "seg_level_b_case_table_v1",
+  "cases": [
+    {
+      "id": "ts-named-import-alias-cross-file",
+      "files": {
+        "src/old.ts": "export function old() { return 1; }\n",
+        "src/caller.ts": "import { old as renamed } from './old';\nrenamed();\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/old.ts" }],
+      "expected": [{ "path": "src/caller.ts", "resolved_target": "src/old.ts#old" }]
+    },
+    {
+      "id": "ts-default-import",
+      "files": {
+        "src/old.ts": "export default function old() { return 1; }\n",
+        "src/caller.ts": "import renamed from './old';\nrenamed();\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/old.ts" }],
+      "expected": [{ "path": "src/caller.ts", "resolved_target": "src/old.ts#old" }]
+    },
+    {
+      "id": "ts-destructuring-local-is-not-original-symbol",
+      "files": {
+        "src/old.ts": "export function old() { return 1; }\n",
+        "src/caller.ts": "const { old: local } = { old: 2 };\nconst other = { old: 3 };\nconsole.log(local, other.old);\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/old.ts" }],
+      "expected": []
+    },
+    {
+      "id": "ts-parameter-destructuring-is-binding-not-read",
+      "files": {
+        "src/old.ts": "export function old() { return 1; }\n",
+        "src/caller.ts": "function consume({ old: local }: { old: number }) { return local; }\nconsume({ old: 2 });\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/old.ts" }],
+      "expected": []
+    },
+    {
+      "id": "ts-require-destructuring-is-static-read",
+      "files": {
+        "src/old.ts": "export function old() { return 1; }\n",
+        "src/caller.cts": "const { old: local } = require('./old');\nlocal();\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/old.ts" }],
+      "expected": [
+        { "path": "src/caller.cts", "resolved_target": "src/old.ts#old" },
+        { "path": "src/caller.cts", "resolved_target": "src/old.ts#old" }
+      ]
+    },
+    {
+      "id": "ts-reexport-chain-and-barrel",
+      "files": {
+        "src/old.ts": "export function old() { return 1; }\n",
+        "src/compat.ts": "export { old as legacy } from './old';\n",
+        "src/index.ts": "export * from './compat';\n",
+        "src/caller.ts": "import { legacy as local } from './index';\nlocal();\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/old.ts" }],
+      "expected": [
+        { "path": "src/compat.ts", "resolved_target": "src/old.ts#old" },
+        { "path": "src/caller.ts", "resolved_target": "src/old.ts#old" }
+      ]
+    },
+    {
+      "id": "ts-local-shadowing",
+      "files": {
+        "src/old.ts": "export function old() { return 1; }\n",
+        "src/caller.ts": "import { old } from './old';\nfunction isolate(old: unknown) { return old; }\nold();\nisolate(1);\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/old.ts" }],
+      "expected": [
+        { "path": "src/caller.ts", "line": 3, "resolved_target": "src/old.ts#old" }
+      ]
+    },
+    {
+      "id": "ts-same-file-residual-after-declaration-deleted",
+      "files": {
+        "src/old.ts": "export function replacement() { return old(); }\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/old.ts" }],
+      "expected": [
+        { "path": "src/old.ts", "line": 1, "resolved_target": "src/old.ts#old" }
+      ]
+    },
+    {
+      "id": "ts-same-name-other-module-is-not-reference",
+      "files": {
+        "src/old.ts": "export function old() { return 1; }\n",
+        "src/other.ts": "export function old() { return 2; }\n",
+        "src/caller.ts": "import { old } from './other';\nold();\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/old.ts" }],
+      "expected": []
+    },
+    {
+      "id": "ts-namespace-property-and-static-computed-access",
+      "files": {
+        "src/old.ts": "export function old() { return 1; }\n",
+        "src/caller.ts": "import * as target from './old';\ntarget.old();\ntarget['old']();\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/old.ts" }],
+      "expected": [
+        { "path": "src/caller.ts", "line": 2, "resolved_target": "src/old.ts#old" },
+        { "path": "src/caller.ts", "line": 3, "resolved_target": "src/old.ts#old" }
+      ]
+    },
+    {
+      "id": "ts-dynamic-computed-member-is-unresolved",
+      "files": {
+        "src/old.ts": "export function old() { return 1; }\n",
+        "src/caller.ts": "import * as target from './old';\nconst key = 'old';\ntarget[key]();\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/old.ts" }],
+      "expected": [],
+      "unresolved": true
+    },
+    {
+      "id": "ts-syntax-boundary-is-unresolved",
+      "files": {
+        "src/old.ts": "export function old() { return 1; }\n",
+        "src/broken.ts": "import { old } from './old';\nold(\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/old.ts" }],
+      "expected": [],
+      "unresolved": true
+    },
+    {
+      "id": "python-relative-import-alias",
+      "files": {
+        "pkg/old.py": "def old():\n    return 1\n",
+        "pkg/caller.py": "from .old import old as renamed\nrenamed()\n"
+      },
+      "targets": [{ "symbol": "old", "path": "pkg/old.py" }],
+      "expected": [
+        { "path": "pkg/caller.py", "resolved_target": "pkg/old.py#old" }
+      ]
+    },
+    {
+      "id": "python-module-attribute-and-shadowing",
+      "files": {
+        "pkg/old.py": "def old():\n    return 1\n",
+        "pkg/caller.py": "from . import old as module\ndef isolate(old):\n    return old\nmodule.old()\nisolate(2)\n"
+      },
+      "targets": [{ "symbol": "old", "path": "pkg/old.py" }],
+      "expected": [
+        { "path": "pkg/caller.py", "line": 4, "resolved_target": "pkg/old.py#old" }
+      ]
+    },
+    {
+      "id": "python-star-import-with-determinable-all",
+      "files": {
+        "pkg/old.py": "__all__ = ['old']\ndef old():\n    return 1\n",
+        "pkg/caller.py": "from .old import *\nold()\n"
+      },
+      "targets": [{ "symbol": "old", "path": "pkg/old.py" }],
+      "expected": [
+        { "path": "pkg/caller.py", "line": 2, "resolved_target": "pkg/old.py#old" }
+      ]
+    },
+    {
+      "id": "python-dynamic-getattr-is-unresolved",
+      "files": {
+        "pkg/old.py": "def old():\n    return 1\n",
+        "pkg/caller.py": "from . import old as module\nname = 'old'\ngetattr(module, name)()\n"
+      },
+      "targets": [{ "symbol": "old", "path": "pkg/old.py" }],
+      "expected": [],
+      "unresolved": true
+    },
+    {
+      "id": "ts-dynamic-import-is-unresolved",
+      "files": {
+        "src/old.ts": "export function old() { return 1; }\n",
+        "src/caller.ts": "const suffix = './old';\nconst module = await import(suffix);\nmodule.old();\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/old.ts" }],
+      "expected": [],
+      "unresolved": true
+    },
+    {
+      "id": "ts-ambiguous-star-reexport-is-unresolved",
+      "files": {
+        "src/a.ts": "export function old() { return 1; }\n",
+        "src/b.ts": "export function old() { return 2; }\n",
+        "src/barrel.ts": "export * from './a';\nexport * from './b';\n",
+        "src/caller.ts": "import { old } from './barrel';\nold();\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/a.ts" }],
+      "expected": [],
+      "unresolved": true
+    },
+    {
+      "id": "ts-circular-reexport-is-unresolved",
+      "files": {
+        "src/a.ts": "export { old } from './b';\n",
+        "src/b.ts": "export { old } from './a';\n",
+        "src/caller.ts": "import { old } from './a';\nold();\n"
+      },
+      "targets": [{ "symbol": "old", "path": "src/a.ts" }],
+      "expected": [],
+      "unresolved": true
+    }
+  ]
+}

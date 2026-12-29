@@ -59,9 +59,9 @@
 - [ ] T17 M1 本地固定 revision、真实 PR 补采与 Shadow 验收
   - 验证：默认 288/288 通过、5 个真实回放默认 skip；显式固定 OID 回放 5/5 通过（#11639/#56 drift、#12359/#12462/#12343 队列、#83/#62/#131 入口分母，#124/#136 UNAVAILABLE），50 合成 changes 聚类 P95 2.284ms；仅最小 OID/计数/时间戳入库
   - 状态：⏸ 离线项完成；真实 Shadow/维护者盲评、loopx-workflow 实际联调、#124/#136 固定对象与真实 50 PR 证据外部阻塞，未按完成勾选
-- [ ] T18 Level-B 精确引用与跨运行时词表对称
-  - 验证：解构/别名/重导出/Python/闭集枚举、残留引用与 insufficient
-  - 状态：⏳
+- [x] T18 Level-B 精确引用与跨运行时词表对称
+  - 验证：327/327 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；20 项语言无关引用表覆盖解构/遮蔽/别名/重导出/循环歧义/Python 相对导入，全树残留与 unresolved 并存、off/partial 不猜 clean、闭集双向漂移与 consumer-only 死字面量、缓存隔离覆盖；无重型默认 LSP/二进制依赖
+  - 状态：✅
 - [ ] T19 digest build 与跨 PR 顶层收敛方案单
   - 验证：聚合阈值、重复与过期快照、无数据状态、只读 Markdown
   - 状态：⏳

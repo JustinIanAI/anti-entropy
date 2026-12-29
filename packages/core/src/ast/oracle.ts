@@ -26,6 +26,7 @@ export interface AstParsedFile {
 export interface AstParseRequest {
   path: string;
   source: string;
+  oid?: string;
 }
 
 export interface AstOraclePort {

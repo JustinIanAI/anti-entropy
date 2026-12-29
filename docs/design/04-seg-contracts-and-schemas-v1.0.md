@@ -76,6 +76,12 @@ formal_invariants:
       kind: "numeric_le"
       left_const: "src/runtime/receipt_writer.py#MAX_WRITE_BYTES"
       right_const: "src/runtime/receipt_reader.py#MAX_READ_BYTES"
+  # 3. 跨运行时闭集词表；locator 为 path#Symbol，producer/consumer 均可有多个
+  twin_groups:
+    - id: "order-status"
+      producers: ["web/status.ts#STATUS"]
+      consumers: ["server/status.py#Status"]
+      allowed_variants: ["legacy_external_code"]
 
 upstream_catalogs:
   - namespace: "upstream-core"
@@ -252,7 +258,12 @@ module_ratchet:
         "revision": { "$ref": "#/$defs/nonEmptyString" },
         "locator": { "$ref": "#/$defs/nonEmptyString" },
         "blob_oid": { "$ref": "#/$defs/nonEmptyString" },
-        "ast_jaccard": { "type": "number", "minimum": 0, "maximum": 1 }
+        "ast_jaccard": { "type": "number", "minimum": 0, "maximum": 1 },
+        "target_oid": { "$ref": "#/$defs/nonEmptyString" },
+        "path": { "$ref": "#/$defs/nonEmptyString" },
+        "line": { "type": "integer", "minimum": 1 },
+        "symbol": { "$ref": "#/$defs/nonEmptyString" },
+        "resolved_target": { "$ref": "#/$defs/nonEmptyString" }
       }
     },
     "remediationBlueprint": {

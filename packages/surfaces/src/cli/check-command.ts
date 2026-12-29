@@ -78,6 +78,7 @@ export async function runCheckCommand(
       config: result.config,
       targetOid: result.snapshot.target_content_oid!,
       capturedAt: values["captured-at"],
+      levelB: values["level-b"] === true || values["lang-level-b"] === true,
       ...(receipt ? {
         completeness: {
           open_pr_queue: "unavailable" as const,

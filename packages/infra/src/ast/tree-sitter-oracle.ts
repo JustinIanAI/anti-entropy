@@ -111,39 +111,78 @@ function collectFunctions(root: AstNode, source: string): AstFunction[] {
 
 export function createTreeSitterAstOracle(): AstOraclePort {
   const languages = new Map<AstLanguage, Promise<Parser.Language>>();
+  const parsers = new Map<AstLanguage, Parser>();
+  const queues = new Map<AstLanguage, Promise<void>>();
+  const parsedByOid = new Map<string, Promise<AstParsedFile>>();
+
   return {
-    async parse({ path, source }): Promise<AstParsedFile> {
+    async parse(request): Promise<AstParsedFile> {
+      const { path, source, oid } = request;
       const language = languageForPath(path);
-      await initializeParser();
-      let loaded = languages.get(language);
-      if (!loaded) {
-        const grammarPath = require.resolve(`tree-sitter-wasms/out/${grammarFiles[language]}`);
-        loaded = readFile(grammarPath)
-          .then((bytes) => Parser.Language.load(bytes))
-          .catch((error: unknown) => {
-            languages.delete(language);
-            throw new AstOracleError("wasm_init", error instanceof Error ? error.message : String(error));
-          });
-        languages.set(language, loaded);
+      const cacheKey = oid ? `${language}:${oid}` : undefined;
+      if (cacheKey) {
+        const cached = parsedByOid.get(cacheKey);
+        if (cached) return withPath(await cached, path);
       }
-      const parser = new Parser();
-      let tree: Parser.Tree | undefined;
-      try {
-        parser.setLanguage(await loaded);
-        try {
-          tree = parser.parse(source);
-        } catch (error) {
-          throw new AstOracleError("parse_failed", error instanceof Error ? error.message : String(error));
+      const pending = parseWithReusedParser(path, source, language);
+      if (cacheKey) {
+        parsedByOid.set(cacheKey, pending);
+        if (parsedByOid.size > 256) {
+          const oldest = parsedByOid.keys().next().value;
+          if (oldest && oldest !== cacheKey) parsedByOid.delete(oldest);
         }
-        if (tree.rootNode.hasError) {
-          throw new AstOracleError("syntax_error", `tree-sitter reported a syntax error in ${path}`);
-        }
-        const root = convert(tree.rootNode);
-        return { path, language, root, functions: collectFunctions(root, source) };
-      } finally {
-        tree?.delete();
-        parser.delete();
+        pending.catch(() => {
+          if (parsedByOid.get(cacheKey) === pending) parsedByOid.delete(cacheKey);
+        });
       }
+      return withPath(await pending, path);
     },
   };
+
+  async function parseWithReusedParser(path: string, source: string, language: AstLanguage): Promise<AstParsedFile> {
+    await initializeParser();
+    let loaded = languages.get(language);
+    if (!loaded) {
+      const grammarPath = require.resolve(`tree-sitter-wasms/out/${grammarFiles[language]}`);
+      loaded = readFile(grammarPath)
+        .then((bytes) => Parser.Language.load(bytes))
+        .catch((error: unknown) => {
+          languages.delete(language);
+          throw new AstOracleError("wasm_init", error instanceof Error ? error.message : String(error));
+        });
+      languages.set(language, loaded);
+    }
+    await loaded;
+    const previous = queues.get(language) ?? Promise.resolve();
+    let release: () => void = () => {};
+    const current = new Promise<void>((resolve) => { release = resolve; });
+    queues.set(language, previous.then(() => current));
+    await previous.catch(() => {});
+    let parser = parsers.get(language);
+    if (!parser) {
+      parser = new Parser();
+      parser.setLanguage(await loaded);
+      parsers.set(language, parser);
+    }
+    let tree: Parser.Tree | undefined;
+    try {
+      try {
+        tree = parser.parse(source);
+      } catch (error) {
+        throw new AstOracleError("parse_failed", error instanceof Error ? error.message : String(error));
+      }
+      if (tree.rootNode.hasError) {
+        throw new AstOracleError("syntax_error", `tree-sitter reported a syntax error in ${path}`);
+      }
+      const root = convert(tree.rootNode);
+      return { path, language, root, functions: collectFunctions(root, source) };
+    } finally {
+      tree?.delete();
+      release();
+    }
+  }
+}
+
+function withPath(parsed: AstParsedFile, path: string): AstParsedFile {
+  return parsed.path === path ? parsed : { ...parsed, path };
 }

@@ -172,6 +172,22 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "target_oid": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "path": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "symbol": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "resolved_target": {
+          "$ref": "#/$defs/nonEmptyString"
         }
       }
     },

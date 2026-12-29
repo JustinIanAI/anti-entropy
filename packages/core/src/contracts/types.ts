@@ -48,6 +48,11 @@ export interface EvidenceAnchor {
   locator: string;
   blob_oid?: string;
   ast_jaccard?: number;
+  symbol?: string;
+  resolved_target?: string;
+  target_oid?: string;
+  path?: string;
+  line?: number;
 }
 
 export interface Finding {

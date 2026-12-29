@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 export const USAGE = `seg <command> [options]
 
 Commands:
-  check | preflight [--intent <text>] [--paths <a,b>] [--queue <queue.json>] [--as-of <RFC3339>]
+  check | preflight [--intent <text>] [--paths <a,b>] [--queue <queue.json>] [--as-of <RFC3339>] [--level-b|--lang-level-b]
   review-lens --pr <N> [--input <report.json|->] [--repo <owner/name>] [--format json|markdown-comment]
   verify-citations --input <verdict.json|-> --snapshot <report|snapshot.json> [--pr <N>] [--strict]
   queue inspect [--input <queue.json>|--github [--repo <owner/name>] [--worktrees]] [--as-of <RFC3339>]
@@ -57,6 +57,8 @@ export function parseCliOptions(argv: string[]) {
       "with-git-hooks": { type: "boolean", default: false },
       "strict-self-check": { type: "boolean", default: false },
       strict: { type: "boolean", default: false },
+      "level-b": { type: "boolean", default: false },
+      "lang-level-b": { type: "boolean", default: false },
       help: { type: "boolean", default: false },
     },
   });

@@ -2,6 +2,7 @@ export const SEG_VERSION = "0.1.0";
 
 export * from "./contracts/types.js";
 export * from "./ast/oracle.js";
+export * from "./ast/level-b.js";
 export * from "./contracts/report-semantics.js";
 export * from "./contracts/serialization.js";
 export * from "./rules/registry.js";

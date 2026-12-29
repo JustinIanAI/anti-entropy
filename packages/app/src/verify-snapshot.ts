@@ -18,6 +18,8 @@ import type { AstQualityAnalysis, AstQualityOptions } from "./ast-types.js";
 import type { ArchitectureAnalysis, AnalyzeArchitectureRequest } from "./architecture-types.js";
 import { analyzeDiff, type DiffAnalysis } from "./analyze-diff.js";
 import { analyzeL1Governance, type L1GovernanceAnalysis } from "./analyze-l1-governance.js";
+import { analyzeLevelBGovernance, levelBCacheIdentity, type LevelBGovernanceAnalysis } from "./level-b-governance.js";
+import type { LevelBTarget } from "@seg/core";
 import {
   assembleEvaluationReport,
   type ReportCompleteness,
@@ -42,6 +44,8 @@ export interface VerifySnapshotRequest {
   capturedAt?: string;
   asOf?: string;
   retiredPaths?: readonly string[];
+  retiredSymbols?: readonly LevelBTarget[];
+  levelB?: boolean;
   astOptions?: AstQualityOptions;
   telemetry?: EvaluationReport["telemetry"];
   completeness?: ReportCompleteness;
@@ -101,6 +105,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       mechanicalCallerGlobs: request.mechanicalCallerGlobs,
       asOf: request.asOf ?? request.capturedAt ?? snapshot.captured_at,
       retiredPaths: request.retiredPaths,
+      levelB: levelBCacheIdentity(config, request.levelB === true, request.retiredSymbols),
       astOptions: request.astOptions ?? null,
       reasoning: reasoning ?? null,
     },
@@ -147,6 +152,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
   let diff: DiffAnalysis | undefined;
   let architecture: ArchitectureAnalysis | undefined;
   let l1: L1GovernanceAnalysis | undefined;
+  let levelB: LevelBGovernanceAnalysis | undefined;
   let ast: AstQualityAnalysis | undefined;
   const execution = await executeVerifyTree<Finding>(NODES, {
     changedPaths: request.changedPaths ?? [],
@@ -181,12 +187,21 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
         asOf: request.asOf ?? request.capturedAt ?? snapshot.captured_at,
         retiredPaths: request.retiredPaths,
       });
+      levelB = await analyzeLevelBGovernance({
+        cwd: request.cwd,
+        targetOid,
+        config,
+        enabled: request.levelB === true,
+        pathAliases: request.pathAliases,
+        retiredSymbols: request.retiredSymbols,
+      });
+      const notMeasured = [...l1.not_measured, ...levelB.not_measured];
       return {
-        outcome: l1.not_measured.length > 0 || l1.detector_errors.length > 0
+        outcome: notMeasured.length > 0 || l1.detector_errors.length > 0
           ? "insufficient" as const
           : "fact" as const,
-        findings: l1.findings,
-        not_measured: l1.not_measured,
+        findings: [...l1.findings, ...levelB.findings],
+        not_measured: notMeasured,
       };
     }
 
@@ -236,7 +251,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
     diff,
     architecture,
     ast,
-    findings: [...(l1?.findings ?? []), ...(ast?.findings ?? [])],
+    findings: [...(l1?.findings ?? []), ...(levelB?.findings ?? []), ...(ast?.findings ?? [])],
     detectorErrors: [
       ...execution.detector_errors,
       ...(l1?.detector_errors ?? []),
@@ -245,13 +260,17 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
     notMeasured: [
       ...execution.not_measured,
       ...(l1?.not_measured ?? []),
+      ...(levelB?.not_measured ?? []),
       ...(ast?.not_measured ?? []),
       ...cacheIssues,
       ...extraIssues,
     ],
     capturedAt: request.capturedAt,
     telemetry: request.telemetry,
-    completeness: request.completeness,
+    completeness: {
+      ...request.completeness,
+      lang_level_b: levelB?.completeness ?? request.completeness?.lang_level_b ?? "off",
+    },
     mode: request.mode,
     reasoning: {
       ...reasoning,
