@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { stableStringify, type SnapshotBinding } from "@seg/core";
 
-const CACHE_SCHEMA_VERSION = "seg_verify_cache_v1";
+export const VERIFICATION_CACHE_KEY_VERSION = "seg_verify_cache_v2";
 
 export interface VerificationCacheKeyInput {
   snapshot: SnapshotBinding;
@@ -29,7 +29,7 @@ export function createVerificationInputHash(input: {
 
 export function createVerificationCacheKey(input: VerificationCacheKeyInput): string {
   return sha256({
-    schema_version: CACHE_SCHEMA_VERSION,
+    schema_version: VERIFICATION_CACHE_KEY_VERSION,
     snapshot: {
       config_base_oid: input.snapshot.config_base_oid,
       diff_base_oid: input.snapshot.diff_base_oid,

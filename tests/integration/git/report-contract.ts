@@ -12,6 +12,14 @@ addFormats(ajv);
 const validate = ajv.getSchema("https://seg.local/schemas/seg-protocols-v1.0.schema.json") ?? ajv.compile(schema);
 const validateFinding = ajv.compile({ $ref: "#/$defs/segFinding", $defs: schema.$defs });
 
+export function evidencePath(finding: Finding): string {
+  const evidence = finding.evidence[0]!;
+  const prefix = `git:${evidence.revision}:`;
+  return evidence.uri.startsWith(prefix)
+    ? evidence.uri.slice(prefix.length)
+    : evidence.locator.replace(/:\d+$/, "");
+}
+
 export function expectValidFinding(finding: Finding): void {
   expect(validateFinding(finding), JSON.stringify(validateFinding.errors?.slice(0, 5))).toBe(true);
 }

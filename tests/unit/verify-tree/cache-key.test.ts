@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SnapshotBinding } from "@seg/core";
-import { createVerificationCacheKey, createVerificationInputHash } from "@seg/app";
+import { VERIFICATION_CACHE_KEY_VERSION, createVerificationCacheKey, createVerificationInputHash } from "@seg/app";
 
 const snapshot: SnapshotBinding = {
   snapshot_id: "snapshot-not-part-of-key",
@@ -22,6 +22,7 @@ const request = {
 
 describe("verification cache identity", () => {
   it("is deterministic and changes for snapshot, input, config or rule-version changes", () => {
+    expect(VERIFICATION_CACHE_KEY_VERSION).toBe("seg_verify_cache_v2");
     const key = createVerificationCacheKey(request);
     expect(key).toMatch(/^[a-f0-9]{64}$/);
     expect(createVerificationCacheKey({ ...request })).toBe(key);

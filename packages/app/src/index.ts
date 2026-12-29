@@ -1,4 +1,7 @@
 export * from "./analyze-architecture.js";
+export * from "./analyze-l1-governance.js";
+export * from "./l1-types.js";
+export * from "./source-metrics.js";
 export * from "./architecture-types.js";
 export * from "./report-assembler.js";
 export * from "./verification-cache-key.js";

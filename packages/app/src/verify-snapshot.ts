@@ -14,6 +14,7 @@ import {
 import { analyzeArchitecture } from "./analyze-architecture.js";
 import type { ArchitectureAnalysis, AnalyzeArchitectureRequest } from "./architecture-types.js";
 import { analyzeDiff, type DiffAnalysis } from "./analyze-diff.js";
+import { analyzeL1Governance, type L1GovernanceAnalysis } from "./analyze-l1-governance.js";
 import { assembleEvaluationReport, type ReportCompleteness } from "./report-assembler.js";
 import type { TrustedConfig } from "./trusted-config.js";
 import { createVerificationCacheKey, createVerificationInputHash } from "./verification-cache-key.js";
@@ -31,6 +32,8 @@ export interface VerifySnapshotRequest {
   scannedPaths?: readonly string[];
   mechanicalCallerGlobs?: readonly string[];
   capturedAt?: string;
+  asOf?: string;
+  retiredPaths?: readonly string[];
   telemetry?: EvaluationReport["telemetry"];
   completeness?: ReportCompleteness;
   mode?: EvaluationReport["mode"];
@@ -45,6 +48,7 @@ const NODES: VerifyTreeNode[] = [
   { id: "input_guard", level: "L0", depends_on: [], required: true },
   { id: "diff_governance", level: "L0", depends_on: ["input_guard"], required: true },
   { id: "architecture_global", level: "L0", depends_on: ["input_guard"], required: true },
+  { id: "l1_governance", level: "L1", depends_on: ["diff_governance"], required: true },
 ];
 
 function isCachedReport(value: unknown): value is EvaluationReport {
@@ -73,6 +77,8 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       allowedAdapterImports: request.allowedAdapterImports,
       scannedPaths: request.scannedPaths,
       mechanicalCallerGlobs: request.mechanicalCallerGlobs,
+      asOf: request.asOf ?? request.capturedAt ?? snapshot.captured_at,
+      retiredPaths: request.retiredPaths,
     },
   });
   const ruleVersions = Object.fromEntries(RULES.map((rule) => [rule.id, rule.version]));
@@ -114,6 +120,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
 
   let diff: DiffAnalysis | undefined;
   let architecture: ArchitectureAnalysis | undefined;
+  let l1: L1GovernanceAnalysis | undefined;
   const execution = await executeVerifyTree<Finding>(NODES, {
     changedPaths: request.changedPaths ?? [],
     externalInputDigest: request.externalInputDigest ?? snapshot.pr_goal_anchor,
@@ -136,6 +143,24 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       });
       if (run.outcome === "error") throw new Error(run.error);
       return { outcome: "fact" as const, findings: run.findings };
+    }
+
+    if (node.id === "l1_governance") {
+      l1 = analyzeL1Governance({
+        cwd: request.cwd,
+        targetOid,
+        diffBaseOid: snapshot.diff_base_oid!,
+        config,
+        asOf: request.asOf ?? request.capturedAt ?? snapshot.captured_at,
+        retiredPaths: request.retiredPaths,
+      });
+      return {
+        outcome: l1.not_measured.length > 0 || l1.detector_errors.length > 0
+          ? "insufficient" as const
+          : "fact" as const,
+        findings: l1.findings,
+        not_measured: l1.not_measured,
+      };
     }
 
     const run = await runDetectorSafely("architecture_global", () => {
@@ -162,10 +187,12 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
   const buildReport = (extraIssues: readonly string[]) => assembleEvaluationReport({
     snapshot,
     records: execution.records,
+    requiredNodeIds: NODES.map((node) => node.id),
     diff,
     architecture,
-    detectorErrors: execution.detector_errors,
-    notMeasured: [...execution.not_measured, ...cacheIssues, ...extraIssues],
+    findings: l1?.findings,
+    detectorErrors: [...execution.detector_errors, ...(l1?.detector_errors ?? [])],
+    notMeasured: [...execution.not_measured, ...(l1?.not_measured ?? []), ...cacheIssues, ...extraIssues],
     capturedAt: request.capturedAt,
     telemetry: request.telemetry,
     completeness: request.completeness,

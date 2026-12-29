@@ -26,9 +26,9 @@
 - [x] T08 VerifyTree DAG、剪枝、数据完备性与缓存
   - 验证：158/158 通过（#235 默认 skip），schema:check/typecheck/build 通过；DAG 孤儿/环/依赖、必需全局节点、三态守恒、异常隔离、缓存漂移/symlink 与工作树零污染覆盖，check 输出合法完整报告
   - 状态：✅
-- [ ] T09 L1 文档、规模、棘轮与退场规则
-  - 验证：死链/引用、薄入口、shortcut、retired path 及负例
-  - 状态：⏳
+- [x] T09 L1 文档、规模、棘轮与退场规则
+  - 验证：169/169 通过（#235 默认 skip），typecheck/build/schema:check/diff-check 通过；覆盖真实死链与代码块排除、ADR/冷启动预算、规模棘轮、有效/过期/畸形授权、退休路径回流与合法历史提及、surface 厚度及报告/缓存接入
+  - 状态：✅
 - [ ] T10 Level-A AST、克隆与测试质量检测
   - 验证：7 处同构克隆、合法变体、安全断言与解析不足
   - 状态：⏳
