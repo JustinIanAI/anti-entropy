@@ -8,6 +8,36 @@
       "types": "./src/index.ts",
       "development": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./errors": {
+      "types": "./src/errors.ts",
+      "development": "./src/errors.ts",
+      "default": "./dist/errors.js"
+    },
+    "./preflight": {
+      "types": "./src/preflight-service.ts",
+      "development": "./src/preflight-service.ts",
+      "default": "./dist/preflight-service.js"
+    },
+    "./preflight-contracts": {
+      "types": "./src/preflight-contracts.ts",
+      "development": "./src/preflight-contracts.ts",
+      "default": "./dist/preflight-contracts.js"
+    },
+    "./queue": {
+      "types": "./src/local-queue.ts",
+      "development": "./src/local-queue.ts",
+      "default": "./dist/local-queue.js"
+    },
+    "./queue-sources": {
+      "types": "./src/queue-sources.ts",
+      "development": "./src/queue-sources.ts",
+      "default": "./dist/queue-sources.js"
+    },
+    "./queue-contracts": {
+      "types": "./src/queue-contracts.ts",
+      "development": "./src/queue-contracts.ts",
+      "default": "./dist/queue-contracts.js"
     }
   },
   "dependencies": {

@@ -20,6 +20,8 @@
     "q:m0": "node scripts/m0-acceptance.mjs",
     "performance:m0": "node --conditions=development --import tsx scripts/performance-m0.mjs",
     "performance:m0:dist": "node --import tsx scripts/performance-m0.mjs --dist",
+    "performance:preflight": "node --conditions=development --import tsx scripts/performance-preflight.mjs",
+    "performance:preflight:dist": "node --conditions=development --import tsx scripts/performance-preflight.mjs --dist",
     "verify:m0": "npm run schema:check && npm run skills:check && npm run arch:check && npm run typecheck && npm test && npm run build && node packages/surfaces/dist/cli/seg.js self-test --strict-self-check",
     "typecheck": "tsc -b --pretty false",
     "build": "tsc -b --pretty false",

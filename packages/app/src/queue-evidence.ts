@@ -147,6 +147,12 @@ export function analyzeQueueEvidence(input: {
     }
   }
 
+  const edgesByPair = new Map<string, QueueEdge[]>();
+  for (const edge of edgeMap.values()) {
+    const key = pairKey(edge.from, edge.to);
+    edgesByPair.set(key, [...(edgesByPair.get(key) ?? []), edge]);
+  }
+
   const relationships: QueueRelationship[] = [];
   const dataGaps: string[] = [];
   const generatedPreserve: string[] = [];
@@ -159,7 +165,7 @@ export function analyzeQueueEvidence(input: {
     const b = evidence.get(rightId)!;
     const sharedPaths = intersect(a.paths, b.paths);
     const sharedSymbols = intersect(a.symbols, b.symbols);
-    const pairEdges = [...edgeMap.values()].filter((edge) => pairKey(edge.from, edge.to) === key);
+    const pairEdges = edgesByPair.get(key) ?? [];
     const refs = sortedUnique(pairEdges.flatMap((edge) => edge.refs));
     const dependent = dependentPairs.has(key);
     let relationship: QueueRelationship["relationship"] = "unknown";

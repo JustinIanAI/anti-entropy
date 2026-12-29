@@ -92,7 +92,7 @@ capabilities:
     name: "Fail-Closed Local State File I/O"
     category: "technical_primitive"
     status: "active"                  # active | in_flight | retiring | retired
-    owner: "@core-runtime"
+    canonical_owner: "@core-runtime"  # 唯一权威；旧 owner 字段仅为兼容输入保留
     canonical_paths: ["src/runtime/safe_state_io.py"]
     exported_symbols: ["read_safe_state", "write_safe_state_atomic"]
     allowed_variants:
@@ -103,6 +103,7 @@ capabilities:
 
   - id: "polyfill_topic_conflict_check"
     kind: "polyfill"
+    downstream_polyfill: true
     category: "cross_cutting"
     status: "active"
     owner: "@workflow-team"
@@ -115,6 +116,17 @@ capabilities:
     retire_when:
       upstream_declared_and_ready: true
       parity_suite_passed: true
+
+  - id: "foundation_topic_contract"
+    status: "in_flight"
+    canonical_owner: "@core-runtime"
+    canonical_paths: ["src/runtime/topic_contract.py"]
+    in_flight:                     # 可选；未知 health 必须输出 wait/unknown，不得解释为不存在
+      change_id: "synthetic:foundation"
+      health: "blocked"            # ready | blocked | unknown
+      as_of: "2026-12-29T06:00:00Z"
+      paths: ["src/runtime/topic_contract.py"]
+      refs: ["synthetic:foundation:blocked"]
 ```
 
 ### 1.3 `.seg/budgets.yaml`（激励相容预算、目标偏离预警与阈值收敛配置，`seg_budgets_v1`）
@@ -163,13 +175,14 @@ module_ratchet:
 
 ## 2. 统一机器协议 JSON Schema（V1.0 · 单一可执行权威源）
 
-覆盖全部 6 类机器协议对象：
+覆盖全部 7 类机器协议对象：
 1. `seg_evaluation_report_v1`：`EntropyVerifyTree` 分层诊断报告（含 `verify_tree_summary`、顶层根因折叠 `root_causes[]`、只读 `remediation_blueprint`、商业化预留槽 `commercial_playbook_slot` 与宿主 LLM 最小证明义务 `ambiguous_obligations[]`）；
 2. `seg_queue_view_v1`：跨 PR 与本地 Worktree 分时队列关系与独立修复保护视图；
 3. `workflow_delivery_view_v1`：Workflow 按 AC 逐项只读交付视图；
 4. `seg_upstream_catalog_v1`：上游核心仓只读能力目录导出快照；
 5. `seg_llm_adjudication_v1`：宿主/Code Review LLM 待反查引用输入；
-6. `seg_citation_check_v1`：逐项物理锚点反查结果。
+6. `seg_citation_check_v1`：逐项物理锚点反查结果；
+7. `seg_preflight_result_v1`：意图、候选路径、能力目录、可选架构/快照与队列证据合并后的非阻塞路标及完整性声明。
 
 未解析的 `config_base_oid`、`diff_base_oid`、`target_content_oid` 使用 `null`，且只能出现在 `input_error` 报告中，禁止以全零或伪造 OID 绑定成功。每个 `ambiguous_obligations[]` 切片及其整个数组的 UTF-8 JSON 总包均不得超过 10240 字节；超限项由应用层确定性移入 `data_completeness.not_measured[]`。PR 评论/advisory 投影最多展示 3 条顶层根因，但完整 JSON 诊断不得因此丢弃 finding 或证据。
 
@@ -185,7 +198,8 @@ module_ratchet:
     { "$ref": "#/$defs/workflow_delivery_view_v1" },
     { "$ref": "#/$defs/seg_upstream_catalog_v1" },
     { "$ref": "#/$defs/seg_llm_adjudication_v1" },
-    { "$ref": "#/$defs/seg_citation_check_v1" }
+    { "$ref": "#/$defs/seg_citation_check_v1" },
+    { "$ref": "#/$defs/seg_preflight_result_v1" }
   ],
   "$defs": {
     "nonEmptyString": { "type": "string", "minLength": 1 },
@@ -579,6 +593,86 @@ module_ratchet:
               "status": { "type": "integer" },
               "page": { "type": "integer", "minimum": 1 }
             }
+          }
+        }
+      }
+    },
+    "seg_preflight_result_v1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "analysis_status", "mode", "intent", "paths", "as_of", "non_blocking", "root_causes", "foundations", "preserve", "source_refs", "guidance", "signposts", "coverage", "data_completeness"],
+      "properties": {
+        "schema_version": { "const": "seg_preflight_result_v1" },
+        "analysis_status": { "const": "ready" },
+        "mode": { "enum": ["intent_only", "evidence_assisted"] },
+        "intent": { "type": "string" },
+        "paths": { "$ref": "#/$defs/uniqueStringList" },
+        "as_of": { "type": "string", "format": "date-time" },
+        "non_blocking": { "const": true },
+        "root_causes": { "type": "array" },
+        "foundations": { "$ref": "#/$defs/uniqueStringList" },
+        "preserve": { "$ref": "#/$defs/uniqueStringList" },
+        "source_refs": { "$ref": "#/$defs/uniqueStringList" },
+        "guidance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["recommended_route", "summary"],
+          "properties": {
+            "recommended_route": { "$ref": "#/$defs/nonEmptyString" },
+            "summary": { "$ref": "#/$defs/nonEmptyString" }
+          }
+        },
+        "signposts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "kind", "subject", "severity", "confidence", "evidence_refs", "action", "source_as_of", "blocking"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^preflight:[a-z]+:[a-f0-9]{16}$" },
+              "kind": { "enum": ["reuse", "wait", "overlap", "migrate", "none"] },
+              "subject": { "$ref": "#/$defs/nonEmptyString" },
+              "severity": { "enum": ["info", "warning"] },
+              "confidence": { "enum": ["high", "medium", "low"] },
+              "evidence_refs": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/nonEmptyString" }, "uniqueItems": true },
+              "action": { "$ref": "#/$defs/nonEmptyString" },
+              "source_as_of": { "type": "string", "format": "date-time" },
+              "blocking": { "const": false }
+            }
+          }
+        },
+        "coverage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["as_of", "open_pr_queue", "formal_graph", "base_graph", "capabilities", "upstream_catalog", "candidate_paths", "git_diff", "missing", "not_measured"],
+          "properties": {
+            "as_of": { "type": "string", "format": "date-time" },
+            "open_pr_queue": { "enum": ["full", "partial", "stale", "unavailable"] },
+            "formal_graph": { "enum": ["full", "partial", "stale", "unavailable"] },
+            "base_graph": { "enum": ["full", "partial", "stale", "unavailable"] },
+            "capabilities": { "enum": ["full", "partial", "stale", "unavailable"] },
+            "upstream_catalog": { "enum": ["full", "partial", "stale", "unavailable"] },
+            "candidate_paths": { "enum": ["full", "partial", "stale", "unavailable"] },
+            "git_diff": { "const": "unavailable" },
+            "missing": { "$ref": "#/$defs/uniqueStringList" },
+            "not_measured": { "$ref": "#/$defs/uniqueStringList" }
+          }
+        },
+        "data_completeness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["open_pr_queue", "formal_graph", "base_graph", "capabilities", "upstream_catalog", "candidate_paths", "git_diff", "missing", "not_measured", "native_receipts"],
+          "properties": {
+            "open_pr_queue": { "enum": ["full", "partial", "stale", "unavailable"] },
+            "formal_graph": { "enum": ["full", "partial", "stale", "unavailable"] },
+            "base_graph": { "enum": ["full", "partial", "stale", "unavailable"] },
+            "capabilities": { "enum": ["full", "partial", "stale", "unavailable"] },
+            "upstream_catalog": { "enum": ["full", "partial", "stale", "unavailable"] },
+            "candidate_paths": { "enum": ["full", "partial", "stale", "unavailable"] },
+            "git_diff": { "const": "unavailable" },
+            "missing": { "$ref": "#/$defs/uniqueStringList" },
+            "not_measured": { "$ref": "#/$defs/uniqueStringList" },
+            "native_receipts": { "const": "off" }
           }
         }
       }

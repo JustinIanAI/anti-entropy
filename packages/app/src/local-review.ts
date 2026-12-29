@@ -1,5 +1,5 @@
 import { validateReportSemantics, type EvaluationReport } from "@seg/core";
-import { InputError } from "./errors.js";
+import { InputError } from "@seg/app/errors";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);

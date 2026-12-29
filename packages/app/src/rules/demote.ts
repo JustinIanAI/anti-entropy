@@ -1,6 +1,6 @@
 import { RULES, type RuleOverride } from "@seg/core";
 import { writeRuleOverride } from "@seg/infra";
-import { InputError } from "../errors.js";
+import { InputError } from "@seg/app/errors";
 
 export interface DemoteRuleInput {
   cwd: string;

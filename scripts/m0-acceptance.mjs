@@ -21,8 +21,16 @@ const cases = [
   {
     id: "Q2",
     title: "preflight and in-flight foundation folding",
-    suites: ["tests/unit/reasoning/scope-convergence.test.ts", "tests/unit/reasoning/root-cause-folder.test.ts", "tests/integration/cli/m0-commands.test.ts"],
-    external: ["real-time GitHub PR/search foundation matching is not measured in M0"],
+    suites: [
+      "tests/unit/reasoning/scope-convergence.test.ts",
+      "tests/unit/reasoning/root-cause-folder.test.ts",
+      "tests/integration/cli/m0-commands.test.ts",
+      "tests/unit/preflight/preflight-service.test.ts",
+      "tests/unit/preflight/preflight-timeline.test.ts",
+      "tests/unit/preflight/preflight-performance.test.ts",
+      "tests/integration/cli/t15-preflight.test.ts",
+    ],
+    external: ["real-time GitHub PR/search foundation matching and historical PR replay are not claimed without original snapshots; T17 live-pr-required remains later"],
   },
   {
     id: "Q3",

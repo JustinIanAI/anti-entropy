@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 export const USAGE = `seg <command> [options]
 
 Commands:
-  check | preflight [--intent <text>]
+  check | preflight [--intent <text>] [--paths <a,b>] [--queue <queue.json>] [--as-of <RFC3339>]
   review-lens --pr <N> --input <report.json|-> [--format json|markdown-comment]
   queue inspect [--input <queue.json>|--github [--repo <owner/name>] [--worktrees]] [--as-of <RFC3339>]
   digest build [--input <queue.json>] [--format json|markdown]
@@ -26,6 +26,8 @@ export function parseCliOptions(argv: string[]) {
       format: { type: "string", default: "json" },
       snapshot: { type: "string" },
       input: { type: "string" },
+      queue: { type: "string" },
+      config: { type: "string" },
       target: { type: "string" },
       "target-oid": { type: "string" },
       base: { type: "string" },

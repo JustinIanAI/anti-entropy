@@ -8,6 +8,16 @@
       "types": "./src/index.ts",
       "development": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./serialization": {
+      "types": "./src/contracts/serialization.ts",
+      "development": "./src/contracts/serialization.ts",
+      "default": "./dist/contracts/serialization.js"
+    },
+    "./architecture-paths": {
+      "types": "./src/architecture/paths.ts",
+      "development": "./src/architecture/paths.ts",
+      "default": "./dist/architecture/paths.js"
     }
   },
   "scripts": {

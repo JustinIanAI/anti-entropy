@@ -19,8 +19,28 @@
           "category": { "type": "string", "minLength": 1 },
           "status": { "enum": ["active", "in_flight", "retiring", "retired"] },
           "owner": { "type": "string", "minLength": 1 },
+          "canonical_owner": { "type": "string", "minLength": 1 },
           "canonical_paths": { "$ref": "#/$defs/stringList" },
           "exported_symbols": { "$ref": "#/$defs/stringList" },
+          "topics": { "$ref": "#/$defs/stringList" },
+          "as_of": { "type": "string", "format": "date-time" },
+          "refs": { "$ref": "#/$defs/stringList" },
+          "downstream_polyfill": { "type": "boolean" },
+          "in_flight": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "change_id": { "type": "string", "minLength": 1 },
+              "id": { "type": "string", "minLength": 1 },
+              "health": { "enum": ["ready", "blocked", "unknown"] },
+              "status": { "enum": ["active", "in_flight", "blocked", "ready", "retiring", "retired"] },
+              "as_of": { "type": "string", "format": "date-time" },
+              "paths": { "$ref": "#/$defs/stringList" },
+              "symbols": { "$ref": "#/$defs/stringList" },
+              "topics": { "$ref": "#/$defs/stringList" },
+              "refs": { "$ref": "#/$defs/stringList" }
+            }
+          },
           "allowed_variants": {
             "type": "array",
             "items": {

@@ -50,9 +50,9 @@
 - [x] T14 非传递队列图、符号碰撞与主题重叠
   - 验证：251/251 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；合成同文件正交 preserve、符号/hunk 冲突、直接依赖/主题/co-touch、A→B→C 不生成 A-C 直接边、unknown 与无冲突分离及确定性排序覆盖；历史 #12462/#12343 缺原始快照未冒充真实回放
   - 状态：✅
-- [ ] T15 PreflightService 与在途底座复用
-  - 验证：四阶段 as_of 路标、200ms、离线可用与数据缺口
-  - 状态：⏳
+- [x] T15 PreflightService 与在途底座复用
+  - 验证：272/272 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；合成四阶段 as_of 无未来泄漏、canonical/owner/gateway/polyfill/topic/preserve、离线与 partial 缺口覆盖；独立实测 service P95 51.582ms、dist CLI P95 144.701ms，均 <=200ms；真实历史 PR 时态回放留 T17
+  - 状态：✅
 - [ ] T16 review-lens、引用物理反查与 PR 评论卡片
   - 验证：不可变 head、引用幻觉拦截、Markdown 投影、零写回
   - 状态：⏳

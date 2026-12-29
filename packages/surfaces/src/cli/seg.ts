@@ -1,23 +1,12 @@
 #!/usr/bin/env node
-import {
-  demoteRule,
-  InputError,
-  runSelfTest,
-  selfTestExitCode,
-} from "@seg/app";
-import { SEG_VERSION, stableStringify } from "@seg/core";
-import { runCheckCommand } from "./check-command.js";
-import {
-  runDigestBuild,
-  runQueueInspect,
-  runReviewLens,
-} from "./local-commands.js";
-import { runPluginInstall } from "./plugin-command.js";
+import { InputError } from "@seg/app/errors";
+import { stableStringify } from "@seg/core/serialization";
 import { parseCliOptions, USAGE, UsageError } from "./cli-options.js";
 
 async function main(): Promise<number> {
   const argv = process.argv.slice(2);
   if (argv.includes("--version") || argv.includes("-v")) {
+    const { SEG_VERSION } = await import("@seg/core");
     process.stdout.write(`${SEG_VERSION}\n`);
     return 0;
   }
@@ -44,6 +33,7 @@ async function main(): Promise<number> {
       if (parsed.values.format !== "json") {
         throw new InputError("unsupported_format", "rule demote supports --format json");
       }
+      const { demoteRule } = await import("@seg/app");
       const result = demoteRule({
         cwd: parsed.values.cwd ?? process.cwd(),
         ruleId: parsed.values.rule,
@@ -54,6 +44,7 @@ async function main(): Promise<number> {
     }
 
     if (command === "self-test") {
+      const { runSelfTest, selfTestExitCode } = await import("@seg/app");
       const result = await runSelfTest();
       if (parsed.values.format === "text") {
         for (const check of result.checks) {
@@ -65,12 +56,23 @@ async function main(): Promise<number> {
       return selfTestExitCode(result, strict);
     }
     if (command === "check" || command === "preflight") {
+      const { runCheckCommand } = await import("./check-command.js");
       return await runCheckCommand(command, parsed);
     }
-    if (command === "review-lens" || command === "review") return runReviewLens(parsed);
-    if (command === "queue" && subcommand === "inspect") return runQueueInspect(parsed);
-    if (command === "digest" && subcommand === "build") return runDigestBuild(parsed);
+    if (command === "review-lens" || command === "review") {
+      const { runReviewLens } = await import("./local-commands.js");
+      return await runReviewLens(parsed);
+    }
+    if (command === "queue" && subcommand === "inspect") {
+      const { runQueueInspect } = await import("./local-commands.js");
+      return await runQueueInspect(parsed);
+    }
+    if (command === "digest" && subcommand === "build") {
+      const { runDigestBuild } = await import("./local-commands.js");
+      return await runDigestBuild(parsed);
+    }
     if (command === "plugin" && subcommand === "install") {
+      const { runPluginInstall } = await import("./plugin-command.js");
       process.stdout.write(`${stableStringify(runPluginInstall(parsed))}\n`);
       return 0;
     }

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { stableStringify } from "@seg/core";
 import type { SourceCollection, SourceError } from "@seg/infra";
-import { InputError } from "./errors.js";
+import { InputError } from "@seg/app/errors";
 import { analyzeQueueEvidence } from "./queue-evidence.js";
 import { analyzeQueueSequence } from "./queue-sequence.js";
 import { dedupeQueueChanges } from "./queue-sources.js";
@@ -99,26 +99,6 @@ export function inspectLocalQueue(input: {
     mixed_changes: analysis.mixedChanges,
     data_gaps: unique([...(input.data?.data_gaps ?? []), ...analysis.dataGaps, ...sequenceAnalysis.dataGaps]),
     ...(input.collection || input.data?.errors ? { errors } : {}),
-  };
-}
-
-export function createIntentPreflight(intent?: string) {
-  return {
-    schema_version: "seg_preflight_result_v1",
-    analysis_status: "ready",
-    mode: "intent_only",
-    intent: intent ?? "",
-    root_causes: [],
-    foundations: [],
-    guidance: {
-      recommended_route: "reuse_canonical_owner",
-      summary: "未提供 Git diff；仅执行意图级基础预检。编码前复用既有 canonical owner，队列与在途 foundation 未采集。",
-    },
-    data_completeness: {
-      open_pr_queue: "unavailable",
-      formal_graph: "unavailable",
-      native_receipts: "off",
-    },
   };
 }
 

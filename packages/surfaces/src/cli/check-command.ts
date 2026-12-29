@@ -1,11 +1,5 @@
-import {
-  analyzeDiff,
-  inspectSnapshot,
-  verifySnapshot,
-  type SnapshotRequest,
-} from "@seg/app";
-import { stableStringify } from "@seg/core";
-import { probeNativeReceipt } from "@seg/infra";
+import type { SnapshotRequest } from "@seg/app";
+import { stableStringify } from "@seg/core/serialization";
 import type { ParsedCli } from "./cli-options.js";
 import { UsageError } from "./cli-options.js";
 
@@ -27,11 +21,11 @@ export async function runCheckCommand(
     values["base-oid"] || values.base || values["target-oid"] || values.pr || values["remote-pr-head"],
   );
   if (command === "preflight" && !hasSnapshotAnchor && !values.target) {
-    const { createIntentPreflight } = await import("@seg/app");
-    process.stdout.write(`${stableStringify(createIntentPreflight(values.intent))}\n`);
-    return 0;
+    const { runPreflightCommand } = await import("./preflight-command.js");
+    return runPreflightCommand(parsed);
   }
 
+  const { analyzeDiff, inspectSnapshot, verifySnapshot } = await import("@seg/app");
   const result = inspectSnapshot({
     cwd,
     repository: values.repository ?? values.repo,
@@ -68,7 +62,7 @@ export async function runCheckCommand(
     return 0;
   }
   if (result.ok) {
-    const receipt = values["native-receipt"] ? probeNativeReceipt({
+    const receipt = values["native-receipt"] ? (await import("@seg/infra")).probeNativeReceipt({
       cwd,
       receiptPath: values["native-receipt"],
       expectedDiffHash: values["receipt-diff-hash"],
