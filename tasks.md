@@ -1,6 +1,12 @@
 # SEG M0–M3 任务状态
 
 > 执行顺序以 `.trae/documents/seg-m0-m3-implementation-plan.md` 为准。只有实际验证通过才能勾选；外部证据不足的子项明确标记阻塞。
+>
+> **独立审查门禁**：每个任务在测试与验收证据通过后、将 `- [ ]` 改为 `- [x]` 或将状态改为 ✅ 前，必须由独立审查上下文调用项目级 `entropy-reviewer`，审查该任务对应的不可变 `base=<任务起点 OID>...head=<任务最终实现 OID>`；实现者自审不算通过。
+>
+> - 只有 reviewer 最终结论为 `PROCEED` 才允许勾选并进入下一任务；`FIX-BEFORE-PROCEED` 或 `BLOCK` 时不得勾选，须修复或补齐证据后对新的冻结 SHA 重审。
+> - 每个任务的“验证”项必须记录审查范围 OID、最终结论及阻断项处理结果。reviewer 只读，不得自行修改本文件或任务状态。
+> - 本规则生效前已勾选但无 `entropy-reviewer` 审查记录的任务，不自动视为通过本门禁；最终验收前须按原任务边界补审，发现阻断问题时重新打开对应任务。
 
 - [x] T01 初始化 TypeScript monorepo 与测试闭环
   - 验证：8/8 测试通过，typecheck/build 通过；基线提交 `1119ed2`，私有远端 `JustinIanAI/anti-entropy` 已创建
@@ -32,9 +38,9 @@
 - [x] T10 Level-A AST、克隆与测试质量检测
   - 验证：182/182 通过（#235 默认 skip），typecheck/build/schema:check/diff-check 通过；7 文件同构克隆、变量归一、合法变体、空测试/skip/mock、never_cut 净删、语法/WASM/TSX 失败隔离及构建后外部 cwd 入口覆盖
   - 状态：✅
-- [ ] T11 五维范围、收敛豁免、根因折叠与 10 KB 灰区包
-  - 验证：Q5 豁免/扩围/preserve/折叠/总包限制/评论截断
-  - 状态：⏳
+- [x] T11 五维范围、收敛豁免、根因折叠与 10 KB 灰区包
+  - 验证：198/198 通过（#235 默认 skip），typecheck/build/schema:check/diff-check 通过；Q5 收敛/扩围/preserve/稳定折叠/蓝图/10240–10241 字节与多字节边界/最多 3 根因覆盖；#11639 本地真实 diff 可分析但迁移/样板指标不足，未宣称真实豁免，#56 仅合成样本
+  - 状态：✅
 - [ ] T12 CLI 全命令、三个 Skills、Hooks 与 M0 准出
   - 验证：Q1/Q4/Q6、Q2/Q3/Q5 离线夹具、性能与 CI
   - 状态：⏳

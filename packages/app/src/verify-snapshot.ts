@@ -9,6 +9,7 @@ import {
 } from "@seg/core";
 import {
   readVerificationCache,
+  runGit,
   writeVerificationCache,
 } from "@seg/infra";
 import { analyzeArchitecture } from "./analyze-architecture.js";
@@ -17,7 +18,11 @@ import type { AstQualityAnalysis, AstQualityOptions } from "./ast-types.js";
 import type { ArchitectureAnalysis, AnalyzeArchitectureRequest } from "./architecture-types.js";
 import { analyzeDiff, type DiffAnalysis } from "./analyze-diff.js";
 import { analyzeL1Governance, type L1GovernanceAnalysis } from "./analyze-l1-governance.js";
-import { assembleEvaluationReport, type ReportCompleteness } from "./report-assembler.js";
+import {
+  assembleEvaluationReport,
+  type ReportCompleteness,
+  type ReportReasoningInput,
+} from "./report-assembler.js";
 import type { TrustedConfig } from "./trusted-config.js";
 import { createVerificationCacheKey, createVerificationInputHash } from "./verification-cache-key.js";
 import type { SnapshotBinding } from "@seg/core";
@@ -40,6 +45,7 @@ export interface VerifySnapshotRequest {
   telemetry?: EvaluationReport["telemetry"];
   completeness?: ReportCompleteness;
   mode?: EvaluationReport["mode"];
+  reasoning?: ReportReasoningInput;
   useCache?: boolean;
   detectors?: {
     diff?: () => DiffAnalysis;
@@ -72,6 +78,17 @@ function isCachedReport(value: unknown): value is EvaluationReport {
 
 export async function verifySnapshot(request: VerifySnapshotRequest): Promise<EvaluationReport> {
   const { snapshot, config, targetOid } = request;
+  let reasoning = request.reasoning;
+  if (reasoning?.commits === undefined && snapshot.diff_base_oid) {
+    try {
+      const commits = Number.parseInt(
+        runGit(request.cwd, ["rev-list", "--count", `${snapshot.diff_base_oid}..${targetOid}`]),
+        10,
+      );
+      if (Number.isFinite(commits)) reasoning = { ...reasoning, commits };
+    } catch {
+    }
+  }
   const cacheEnabled = request.useCache !== false && request.detectors === undefined;
   const inputHash = createVerificationInputHash({
     changedPaths: request.changedPaths ?? [],
@@ -84,6 +101,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       asOf: request.asOf ?? request.capturedAt ?? snapshot.captured_at,
       retiredPaths: request.retiredPaths,
       astOptions: request.astOptions ?? null,
+      reasoning: reasoning ?? null,
     },
   });
   const ruleVersions = Object.fromEntries(RULES.map((rule) => [rule.id, rule.version]));
@@ -120,6 +138,8 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       telemetry: request.telemetry,
       completeness: request.completeness,
       mode: request.mode,
+      reasoning,
+      budgets: config.budgets,
     });
   }
 
@@ -232,6 +252,11 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
     telemetry: request.telemetry,
     completeness: request.completeness,
     mode: request.mode,
+    reasoning: {
+      ...reasoning,
+      graph: reasoning?.graph ?? architecture?.graph,
+    },
+    budgets: config.budgets,
   });
   const report = buildReport([]);
 

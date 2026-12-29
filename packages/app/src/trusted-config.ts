@@ -29,10 +29,20 @@ export interface CapabilitiesConfig {
 
 export interface BudgetsConfig {
   schema_version: "seg_budgets_v1";
+  fast_lane?: {
+    max_production_files?: number;
+    max_production_net_additions?: number;
+    max_production_deletions?: number;
+  };
   scope_drift_alert?: {
     max_commits_per_pr?: number;
     max_production_net_additions?: number;
     max_non_mechanical_files?: number;
+  };
+  foundation_convergence_exemption?: {
+    enabled?: boolean;
+    min_caller_files_migrated?: number;
+    require_net_boilerplate_reduction?: boolean;
   };
   [key: string]: unknown;
 }

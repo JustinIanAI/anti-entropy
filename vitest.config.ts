@@ -9,6 +9,7 @@ export default defineConfig({
     testTimeout: 20_000,
     hookTimeout: 20_000,
     pool: "forks",
+    maxWorkers: 2,
     reporters: ["default"],
   },
 });

@@ -10,9 +10,26 @@ import {
 import type { ArchitectureAnalysis } from "./architecture-types.js";
 import type { AstQualityAnalysis } from "./ast-types.js";
 import type { DiffAnalysis } from "./analyze-diff.js";
+import {
+  assessScope,
+  createScopeDriftFinding,
+  type AssessScopeInput,
+} from "./scope-convergence.js";
+import { foldRootCauses, type FoldRootCausesInput } from "./root-cause-folder.js";
+import {
+  packAmbiguousObligations,
+  type ObligationCandidate,
+} from "./obligation-packer.js";
+import type { BudgetsConfig } from "./trusted-config.js";
 
 export type DiffBuckets = DiffAnalysis["diff_buckets"];
 export type ReportCompleteness = Partial<EvaluationReport["data_completeness"]>;
+export type ReportReasoningInput = Omit<AssessScopeInput, "buckets">
+  & Pick<FoldRootCausesInput, "graph" | "queueEdges" | "hunks" | "foundations" | "preserve">
+  & {
+    goal?: string;
+    candidates?: readonly ObligationCandidate[];
+  };
 
 export interface AssembleEvaluationReportRequest {
   snapshot: SnapshotBinding;
@@ -29,6 +46,8 @@ export interface AssembleEvaluationReportRequest {
   completeness?: ReportCompleteness;
   mode?: EvaluationReport["mode"];
   requiredNodeIds?: readonly string[];
+  reasoning?: ReportReasoningInput;
+  budgets?: BudgetsConfig;
 }
 
 const BUCKET_KEYS = [
@@ -131,11 +150,48 @@ export function assembleEvaluationReport(
     return gaps;
   });
 
+  const buckets = request.diff?.diff_buckets ?? emptyBuckets();
+  const reasoning = request.reasoning;
+  const neverCutViolation = reasoning?.neverCutViolation
+    || [
+      ...(request.diff?.findings ?? []),
+      ...(request.architecture?.findings ?? []),
+      ...(request.findings ?? []),
+    ].some((finding) => finding.rule_id === "gov.never-cut-assertion-removed");
+  const assessment = assessScope({
+    buckets,
+    ...(reasoning ?? {}),
+    neverCutViolation,
+    budgets: request.budgets ?? reasoning?.budgets,
+  });
+  const scopeFinding = assessment.drift
+    ? createScopeDriftFinding({
+        revision: request.snapshot.target_content_oid
+          ?? request.snapshot.diff_base_oid
+          ?? "unresolved",
+        assessment,
+      })
+    : undefined;
+  const scopeCandidate: ObligationCandidate | undefined = assessment.drift ? {
+    obligation_id: "OBL-PR-SCOPE",
+    kind: "goal_drift",
+    locators: ["diff:production_code"],
+    slice: JSON.stringify({ diff_buckets: buckets, reasons: assessment.reasons }),
+  } : undefined;
+  const packedObligations = packAmbiguousObligations({
+    goal: reasoning?.goal ?? request.snapshot.pr_goal_anchor ?? undefined,
+    candidates: [
+      ...(scopeCandidate ? [scopeCandidate] : []),
+      ...(reasoning?.candidates ?? []),
+    ],
+  });
+
   const notMeasured = unique([
     ...requiredGaps,
     ...(request.notMeasured ?? []),
     ...(request.architecture?.not_measured ?? []),
     ...records.flatMap((record) => record.not_measured),
+    ...packedObligations.not_measured,
   ]);
   const missing = unique([
     ...snapshotMissing,
@@ -148,9 +204,19 @@ export function assembleEvaluationReport(
     ...(request.diff?.findings ?? []),
     ...(request.architecture?.findings ?? []),
     ...(request.findings ?? []),
+    ...(scopeFinding ? [scopeFinding] : []),
   ]) findingsById.set(finding.finding_id, finding);
-  const findings = [...findingsById.values()].sort((left, right) =>
+  const orderedFindings = [...findingsById.values()].sort((left, right) =>
     left.finding_id.localeCompare(right.finding_id));
+  const folded = foldRootCauses({
+    findings: orderedFindings,
+    records,
+    ...(reasoning?.graph ? { graph: reasoning.graph } : {}),
+    ...(reasoning?.queueEdges ? { queueEdges: reasoning.queueEdges } : {}),
+    ...(reasoning?.hunks ? { hunks: reasoning.hunks } : {}),
+    ...(reasoning?.foundations ? { foundations: reasoning.foundations } : {}),
+    ...(reasoning?.preserve ? { preserve: reasoning.preserve } : {}),
+  });
 
   const ratio = request.architecture?.entrypoint_coverage.ratio
     ?? request.completeness?.entrypoint_coverage_ratio
@@ -183,12 +249,13 @@ export function assembleEvaluationReport(
     || completeness.native_receipts === "partial"
     || completeness.native_receipts === "unavailable"
     || ratio < 1
+    || packedObligations.obligations.length > 0
     || (request.architecture?.entrypoint_coverage.missing.length ?? 0) > 0;
 
   let analysisStatus: AnalysisStatus;
   if (snapshotMissing.length > 0 || dedupedErrors.length > 0 || request.missing?.length) {
     analysisStatus = "input_error";
-  } else if (findings.length > 0) {
+  } else if (folded.findings.length > 0) {
     analysisStatus = "entropy_detected";
   } else if (incomplete) {
     analysisStatus = "ambiguous_needs_host_llm";
@@ -207,13 +274,13 @@ export function assembleEvaluationReport(
       ...(request.capturedAt ? { captured_at: request.capturedAt } : {}),
     },
     verify_tree_summary: totals,
-    foundation_exemption_applied: false,
-    diff_buckets: request.diff?.diff_buckets ?? emptyBuckets(),
+    foundation_exemption_applied: assessment.exemption_applied,
+    diff_buckets: buckets,
     data_completeness: completeness,
     missing,
-    root_causes: [],
-    findings,
-    ambiguous_obligations: [],
+    root_causes: folded.root_causes,
+    findings: folded.findings,
+    ambiguous_obligations: packedObligations.obligations,
     detector_errors: dedupedErrors,
     guidance: guidance(analysisStatus),
     ...(request.telemetry ? { telemetry: request.telemetry } : {}),

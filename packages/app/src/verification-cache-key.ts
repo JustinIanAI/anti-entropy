@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { stableStringify, type SnapshotBinding } from "@seg/core";
 
-export const VERIFICATION_CACHE_KEY_VERSION = "seg_verify_cache_v3";
+export const VERIFICATION_CACHE_KEY_VERSION = "seg_verify_cache_v4";
 
 export interface VerificationCacheKeyInput {
   snapshot: SnapshotBinding;
