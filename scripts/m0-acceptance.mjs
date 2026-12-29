@@ -14,9 +14,11 @@ const cases = [
       "tests/integration/git/verify-tree-check.test.ts",
       "tests/integration/git/diff-analysis.test.ts",
       "tests/integration/git/real-repo-235.test.ts",
+      "tests/integration/git/real-pr-replay.test.ts",
+      "tests/contracts/pr-evidence.test.ts",
       "tests/integration/cli/self-test.test.ts",
     ],
-    external: ["real #235-class repository evidence requires an explicitly supplied local fixture; sibling repositories are not used"],
+    external: ["real #235-class and fixed-PR replay tests are skipped unless SEG_RUN_REAL_REPO_TESTS=1 and SEG_REFERENCE_REPOS_ROOT are explicitly supplied; no fetch, checkout, worktree write or Shadow is performed"],
   },
   {
     id: "Q2",
