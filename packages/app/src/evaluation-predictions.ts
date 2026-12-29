@@ -191,9 +191,15 @@ function normalizeCase(
     const id = requiredString(item.anchor_id ?? item.preserve_id, "dangling_preserve_reference");
     if (!labels.preserve.includes(id)) throw new InputError("dangling_preserve_reference", `dangling_preserve_reference:${caseId}`);
     if (preserve.has(id)) throw new InputError("duplicate_preserve_result", `duplicate_preserve_result:${caseId}`);
-    const status = item.status ?? (item.erased === true ? "erased" : item.missed === true ? "missed" : "preserved");
+    const status = item.status;
     if (status !== "preserved" && status !== "erased" && status !== "missed") {
       throw new InputError("invalid_preserve_status", `invalid_preserve_status:${caseId}:${id}`);
+    }
+    for (const flag of ["erased", "missed"] as const) {
+      const value = item[flag];
+      if (value !== undefined && (typeof value !== "boolean" || (value === true) !== (status === flag))) {
+        throw new InputError("invalid_preserve_status", `invalid_preserve_status:${caseId}:${id}:${flag}`);
+      }
     }
     preserve.set(id, status);
   }

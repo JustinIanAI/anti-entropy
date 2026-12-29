@@ -16,7 +16,7 @@
 3. **先冻结标签与阈值，后运行评估**：正式评测前锁死 `label_panel_hash`；单人标注或顺序违规强制标为 `non_final_calibration_only`，不得用于晋升可见推送。
 4. **回放与实时分账**：历史回放中 `actual_rework_avoided` 恒记为 `0`；真实收敛收益仅在实时试点中按“旁路路标/Code Review 根因蓝图/阈值收敛单 → 实际复用底座或立项消除重复”的完整证据链计量，且不与 Workflow 返工重复计账。
 
-可执行 manifest 对正式外部评测要求顶层 `threshold_set_hash`，其值必须等于本规范固定阈值集的稳定 JSON SHA-256；可选 `thresholds` 若出现也必须逐项一致。`annotator_count` 为顶层正整数，仅 1 人时状态强制为 `non_final_calibration_only`；至少 2 人且三项独立性 attestation 齐全才可成为 `attested`。规则晋升输入在 `attestations` 内使用同一 `annotator_count` 约束。顺序违规直接作为 `evaluation_order_mismatch` 输入错误拒绝，不能生成可晋升报告。
+可执行 manifest 对正式外部评测要求顶层 `threshold_set_hash`，其值必须等于本规范固定阈值集的稳定 JSON SHA-256；可选 `thresholds` 若出现也必须逐项一致。`annotator_count` 为顶层正整数，仅 1 人时状态强制为 `non_final_calibration_only`；至少 2 人且三项独立性 attestation 齐全才可成为 `attested`。规则晋升输入在 `attestations` 内使用同一 `annotator_count` 约束。顺序违规直接作为 `evaluation_order_mismatch` 输入错误拒绝，不能生成可晋升报告。每条 preserve 预测必须显式提供 `status=preserved|erased|missed`；若同时提供 `erased`/`missed` 布尔字段，其类型和真值必须与 `status` 一致，缺失、非法或冲突均按 `invalid_preserve_status` 拒绝。
 
 ---
 

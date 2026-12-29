@@ -390,6 +390,22 @@ describe("evaluateBenchmark fail-closed prediction and manifest validation", () 
       const item = (request.m1 as { predictions: Array<{ preserve: unknown[] }> }).predictions[0]!;
       item.preserve = [{ anchor_id: "keep-1", status: "not_preserved" }];
     }],
+    ["invalid_preserve_status", (request: EvaluationRequest) => {
+      const item = (request.m1 as { predictions: Array<{ preserve: unknown[] }> }).predictions[0]!;
+      item.preserve = [{ anchor_id: "keep-1" }];
+    }],
+    ["invalid_preserve_status", (request: EvaluationRequest) => {
+      const item = (request.m1 as { predictions: Array<{ preserve: unknown[] }> }).predictions[0]!;
+      item.preserve = [{ anchor_id: "keep-1", status: "erased", erased: "true" }];
+    }],
+    ["invalid_preserve_status", (request: EvaluationRequest) => {
+      const item = (request.m1 as { predictions: Array<{ preserve: unknown[] }> }).predictions[0]!;
+      item.preserve = [{ anchor_id: "keep-1", status: "missed", missed: 1 }];
+    }],
+    ["invalid_preserve_status", (request: EvaluationRequest) => {
+      const item = (request.m1 as { predictions: Array<{ preserve: unknown[] }> }).predictions[0]!;
+      item.preserve = [{ anchor_id: "keep-1", status: "preserved", erased: true }];
+    }],
     ["dangling_citation_reference", (request: EvaluationRequest) => {
       const item = (request.m1 as { predictions: Array<{ citations: unknown[] }> }).predictions[0]!;
       item.citations = [{ citation_id: "missing-cite", physical_valid: true }];
