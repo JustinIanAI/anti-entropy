@@ -23,9 +23,13 @@ export function readJson(cwd: string, input: string): unknown {
 
 export async function runReviewLens(parsed: ParsedCli): Promise<number> {
   const values = parsed.values;
-  if (!values.pr || !values.input) throw new UsageError("review-lens requires --pr and --input");
+  if (!values.pr) throw new UsageError("review-lens requires --pr");
   const pr = Number(values.pr);
   if (!Number.isInteger(pr) || pr <= 0) throw new UsageError("--pr must be a positive integer");
+  if (!values.input) {
+    const { runPullRequestReview } = await import("./review-pr-command.js");
+    return runPullRequestReview(parsed, pr);
+  }
   const { parseLocalReviewInput, projectReviewComment } = await import("@seg/app");
   const cwd = values.cwd ?? process.cwd();
   const report = parseLocalReviewInput(readInput(cwd, values.input));
@@ -39,6 +43,8 @@ export async function runReviewLens(parsed: ParsedCli): Promise<number> {
     schema_version: "seg_review_lens_v1",
     pr_number: pr,
     analysis_status: report.analysis_status,
+    report,
+    review_comment: projection,
     ...projection,
   })}\n`);
   return 0;

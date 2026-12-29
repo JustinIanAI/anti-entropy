@@ -21,6 +21,8 @@ export * from "./queue-sequence.js";
 export * from "./self-test.js";
 export * from "./verification-cache-key.js";
 export * from "./verify-snapshot.js";
+export * from "./citation-verifier.js";
+export * from "./citation-git-reader.js";
 export * from "./analyze-diff.js";
 export * from "@seg/app/errors";
 export * from "./formal-timing.js";

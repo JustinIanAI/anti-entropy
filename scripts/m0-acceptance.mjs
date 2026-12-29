@@ -70,8 +70,11 @@ const cases = [
       "tests/unit/reasoning/root-cause-folder.test.ts",
       "tests/unit/reasoning/obligations-comment.test.ts",
       "tests/unit/reasoning/report-integration.test.ts",
+      "tests/unit/citations/citation-verifier.test.ts",
+      "tests/unit/review-lens/markdown-evidence.test.ts",
+      "tests/integration/cli/t16-citations-pr-review.test.ts",
     ],
-    external: ["blind review against real #56/#11639 and GitHub write-back require external authorization; synthetic #56 is not real PR evidence"],
+    external: ["blind review against real #56/#11639 and GitHub write-back require external authorization; synthetic #56 is not real PR evidence", "the 100% hallucination interception result applies only to the synthetic negative-anchor fixture, not to real LLM output or live GitHub PRs"],
   },
   {
     id: "Q6",

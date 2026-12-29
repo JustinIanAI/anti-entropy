@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { assembleEvaluationReport, projectReviewComment } from "@seg/app";
+import type { EvaluationReport, RootCause } from "@seg/core";
+
+function report(): EvaluationReport {
+  return assembleEvaluationReport({
+    snapshot: {
+      snapshot_id: "snapshot-markdown",
+      repository: "acme/widgets",
+      config_base_oid: "a".repeat(40),
+      diff_base_oid: "b".repeat(40),
+      target_kind: "remote_pr_head",
+      target_content_oid: "c".repeat(40),
+      pr_goal_anchor: "123",
+      captured_at: "2026-12-29T00:00:00Z",
+    },
+    records: [{ node_id: "architecture_global", level: "L0", state: "VERIFIED_FACT", outcome: "fact", findings: [], not_measured: [] }],
+    completeness: { lang_level_a: "full", open_pr_queue: "partial" },
+  });
+}
+
+function rootCause(): RootCause {
+  return {
+    root_cause_id: "RC-EVIDENCE",
+    level: "L0_ARCHITECTURE",
+    category: "duplicate_owner",
+    severity: "S1",
+    title: "重复状态 owner",
+    causal_explanation: "two writers",
+    symptom_finding_ids: ["FINDING-1"],
+    remediation_blueprint: {
+      canonical_target: "state/canonical",
+      strategy_summary: "collapse writers",
+      ordered_steps: ["先合并写入口", "再迁移调用方"],
+      preserve: ["preserve audit event order"],
+      formal_exit_assertion: "only canonical owner writes state",
+    },
+    commercial_playbook_slot: {
+      phenomenon_signature: "duplicate writers",
+      playbook_id: "PLAYBOOK-1",
+      execution_mode: "blueprint_only_no_code_mutation",
+    },
+  };
+}
+
+describe("review markdown evidence projection", () => {
+  it("keeps at most three roots and renders blueprint, preserve, gray question and auditable evidence", () => {
+    const input = report();
+    input.root_causes = [rootCause()];
+    input.findings = [{
+      finding_id: "FINDING-1",
+      fingerprint: "fingerprint-1",
+      rule_id: "dual_owner",
+      rule_version: "1",
+      rule_lifecycle: "advisory_review",
+      tree_level: "L0",
+      category: "duplicate_owner",
+      secondary_categories: [],
+      severity: "S1",
+      basis: "deterministic_fact",
+      analysis_method: "test",
+      title: "two owners",
+      evidence: [{
+        evidence_id: "EVIDENCE-1",
+        role: "supporting",
+        kind: "git_blob",
+        uri: "git:src/state.ts",
+        revision: "c".repeat(40),
+        locator: "src/state.ts:10-14",
+        blob_oid: "e".repeat(40),
+      }],
+      preserve: ["audit order"],
+    }];
+    input.ambiguous_obligations = [{
+      obligation_id: "GRAY-1",
+      tree_node_id: "architecture_global",
+      question_for_host_llm: "两个写入者是否共享同一一致性契约？",
+      goal_alignment_check: "不改变可用性目标",
+      slice_bytes: 100,
+      candidate_locators: ["src/state.ts:10-14"],
+    }];
+
+    const projection = projectReviewComment(input);
+
+    expect(projection.markdown).toContain("旁路架构演进建议，不阻塞合入");
+    expect(projection.markdown).toContain("先合并写入口");
+    expect(projection.markdown).toContain("再迁移调用方");
+    expect(projection.markdown).toContain("preserve audit event order");
+    expect(projection.markdown).toContain("only canonical owner writes state");
+    expect(projection.markdown).toContain("两个写入者是否共享同一一致性契约？");
+    expect(projection.markdown).toContain("EVIDENCE-1");
+    expect(projection.markdown).toContain("c".repeat(40));
+    expect(projection.markdown).toContain("e".repeat(40));
+    expect(input.findings).toHaveLength(1);
+  });
+
+  it("does not call a report with data gaps clean when no root cause is selected", () => {
+    const input = report();
+    input.missing = ["open_pr_queue"];
+    input.data_completeness.not_measured = ["ast_not_measured:src/unknown.zz"];
+
+    const projection = projectReviewComment(input);
+
+    expect(projection.root_causes).toEqual([]);
+    expect(projection.markdown).toContain("no blocking findings");
+    expect(projection.markdown).toContain("不等于 clean");
+    expect(projection.markdown).toContain("open_pr_queue");
+    expect(projection.markdown).toContain("ast_not_measured:src/unknown.zz");
+  });
+});

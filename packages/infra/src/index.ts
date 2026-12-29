@@ -10,5 +10,6 @@ export * from "./git/tree.js";
 export * from "./state/rule-overrides.js";
 export * from "./queue/source-change.js";
 export * from "./github/open-prs.js";
+export * from "./github/pull-request.js";
 export * from "./git/worktrees.js";
 export * from "./native/receipt-v0.js";

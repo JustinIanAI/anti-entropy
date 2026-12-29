@@ -99,13 +99,19 @@ describe("executable protocol schemas", () => {
     const input = {
       schema_version: "seg_llm_adjudication_v1",
       snapshot_id: "snap-1",
-      citations: [{ citation_id: "c1", path: "src/a.ts", start_line: 3, end_line: 8 }],
+      repository: "acme/widgets",
+      pr_number: 56,
+      head_oid: "a".repeat(40),
+      citations: [{
+        citation_id: "c1", path: "src/a.ts", snapshot_id: "snap-1", repository: "acme/widgets",
+        head_oid: "a".repeat(40), blob_oid: "b".repeat(40), start_line: 3, end_line: 8,
+      }],
     };
     const output = {
       schema_version: "seg_citation_check_v1",
       snapshot_id: "snap-1",
       all_valid: true,
-      citations: [{ citation_id: "c1", valid: true, resolved_anchor: { path: "src/a.ts", revision: "abc123", start_line: 3, end_line: 8 } }],
+      citations: [{ citation_id: "c1", valid: true, resolved_anchor: { path: "src/a.ts", revision: "abc123", repository: "acme/widgets", start_line: 3, end_line: 8 } }],
     };
     expect(validateProtocol(input)).toBe(true);
     expect(validateProtocol(output)).toBe(true);

@@ -739,6 +739,10 @@ module_ratchet:
         "citation_id": { "$ref": "#/$defs/nonEmptyString" },
         "path": { "$ref": "#/$defs/nonEmptyString" },
         "revision": { "$ref": "#/$defs/nonEmptyString" },
+        "snapshot_id": { "$ref": "#/$defs/nonEmptyString" },
+        "repository": { "$ref": "#/$defs/nonEmptyString" },
+        "head_oid": { "$ref": "#/$defs/nonEmptyString" },
+        "blob_oid": { "$ref": "#/$defs/nonEmptyString" },
         "symbol": { "$ref": "#/$defs/nonEmptyString" },
         "start_line": { "type": "integer", "minimum": 1 },
         "end_line": { "type": "integer", "minimum": 1 },
@@ -752,6 +756,7 @@ module_ratchet:
       "properties": {
         "path": { "$ref": "#/$defs/nonEmptyString" },
         "revision": { "$ref": "#/$defs/nonEmptyString" },
+        "repository": { "$ref": "#/$defs/nonEmptyString" },
         "symbol": { "$ref": "#/$defs/nonEmptyString" },
         "start_line": { "type": "integer", "minimum": 1 },
         "end_line": { "type": "integer", "minimum": 1 },
@@ -766,6 +771,9 @@ module_ratchet:
       "properties": {
         "schema_version": { "const": "seg_llm_adjudication_v1" },
         "snapshot_id": { "$ref": "#/$defs/nonEmptyString" },
+        "repository": { "$ref": "#/$defs/nonEmptyString" },
+        "pr_number": { "type": "integer", "minimum": 1 },
+        "head_oid": { "$ref": "#/$defs/nonEmptyString" },
         "citations": { "type": "array", "items": { "$ref": "#/$defs/citationLocator" } }
       }
     },

@@ -24,7 +24,7 @@ async function main(): Promise<number> {
   }
 
   const [command, subcommand] = parsed.positionals;
-  const strict = parsed.values["strict-self-check"];
+  const strict = parsed.values["strict-self-check"] || parsed.values.strict;
   try {
     if (command === "rule" && subcommand === "demote") {
       if (!parsed.values.rule || parsed.values.reason === undefined) {
@@ -62,6 +62,10 @@ async function main(): Promise<number> {
     if (command === "review-lens" || command === "review") {
       const { runReviewLens } = await import("./local-commands.js");
       return await runReviewLens(parsed);
+    }
+    if (command === "verify-citations") {
+      const { runVerifyCitations } = await import("./citation-command.js");
+      return await runVerifyCitations(parsed);
     }
     if (command === "queue" && subcommand === "inspect") {
       const { runQueueInspect } = await import("./local-commands.js");

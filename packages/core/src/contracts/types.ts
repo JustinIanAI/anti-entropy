@@ -136,9 +136,39 @@ export interface EvaluationReport {
   telemetry?: { formal_solver_ms: number; verify_tree_total_ms: number };
 }
 
+export interface CitationLocator {
+  citation_id: string;
+  path?: string;
+  revision?: string;
+  snapshot_id?: string;
+  repository?: string;
+  head_oid?: string;
+  blob_oid?: string;
+  symbol?: string;
+  start_line?: number;
+  end_line?: number;
+  pr_number?: number;
+}
+
+export interface ResolvedCitationAnchor {
+  path: string;
+  revision: string;
+  symbol?: string;
+  start_line?: number;
+  end_line?: number;
+  pr_number?: number;
+  repository?: string;
+  blob_oid?: string;
+}
+
 export interface CitationResult {
   schema_version: "seg_citation_check_v1";
   snapshot_id: string;
   all_valid: boolean;
-  citations: Array<{ citation_id: string; valid: boolean; reason?: string }>;
+  citations: Array<{
+    citation_id: string;
+    valid: boolean;
+    reason?: string;
+    resolved_anchor?: ResolvedCitationAnchor;
+  }>;
 }

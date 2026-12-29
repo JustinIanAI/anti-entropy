@@ -53,9 +53,9 @@
 - [x] T15 PreflightService 与在途底座复用
   - 验证：272/272 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；合成四阶段 as_of 无未来泄漏、canonical/owner/gateway/polyfill/topic/preserve、离线与 partial 缺口覆盖；独立实测 service P95 51.582ms、dist CLI P95 144.701ms，均 <=200ms；真实历史 PR 时态回放留 T17
   - 状态：✅
-- [ ] T16 review-lens、引用物理反查与 PR 评论卡片
-  - 验证：不可变 head、引用幻觉拦截、Markdown 投影、零写回
-  - 状态：⏳
+- [x] T16 review-lens、引用物理反查与 PR 评论卡片
+  - 验证：285/285 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；PR head 缺失/本地新 head/分析中漂移均 fail-closed，11/11 合成幻觉锚点拦截，blob/revision/snapshot/PR/符号/行号反查、base-only 显式校验、最多 3 根因 Markdown 与完整 JSON 保留；mock 请求仅 GET，真实 GitHub 写回审计待 T17
+  - 状态：✅
 - [ ] T17 M1 本地固定 revision、真实 PR 补采与 Shadow 验收
   - 验证：固定 OID 回放与可获得的真实 PR 证据；Shadow/盲评按外部授权
   - 状态：⏳

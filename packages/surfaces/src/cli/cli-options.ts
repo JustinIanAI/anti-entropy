@@ -4,13 +4,14 @@ export const USAGE = `seg <command> [options]
 
 Commands:
   check | preflight [--intent <text>] [--paths <a,b>] [--queue <queue.json>] [--as-of <RFC3339>]
-  review-lens --pr <N> --input <report.json|-> [--format json|markdown-comment]
+  review-lens --pr <N> [--input <report.json|->] [--repo <owner/name>] [--format json|markdown-comment]
+  verify-citations --input <verdict.json|-> --snapshot <report|snapshot.json> [--pr <N>] [--strict]
   queue inspect [--input <queue.json>|--github [--repo <owner/name>] [--worktrees]] [--as-of <RFC3339>]
   digest build [--input <queue.json>] [--format json|markdown]
   plugin install --target <dir> [--host generic|claude|codex] [--with-git-hooks]
   rule demote --rule <id> --reason <text> [--format json]
   self-test [--strict-self-check]
-  verify-citations | review
+  review (alias for review-lens)
   --version
 `;
 
@@ -43,6 +44,7 @@ export function parseCliOptions(argv: string[]) {
       github: { type: "boolean", default: false },
       worktrees: { type: "boolean", default: false },
       "github-api": { type: "string" },
+      "github-token": { type: "string" },
       "native-receipt": { type: "string" },
       "receipt-diff-hash": { type: "string" },
       goal: { type: "string" },
@@ -54,6 +56,7 @@ export function parseCliOptions(argv: string[]) {
       host: { type: "string" },
       "with-git-hooks": { type: "boolean", default: false },
       "strict-self-check": { type: "boolean", default: false },
+      strict: { type: "boolean", default: false },
       help: { type: "boolean", default: false },
     },
   });
