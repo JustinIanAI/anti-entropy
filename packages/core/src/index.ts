@@ -10,5 +10,8 @@ export * from "./diff/pollution.js";
 export * from "./formal/graph.js";
 export * from "./formal/sets.js";
 export * from "./formal/invariants.js";
+export * from "./architecture/paths.js";
+export * from "./architecture/extract.js";
+export * from "./architecture/contracts.js";
 export * from "./verify/dag.js";
 export * from "./verify/detector.js";
