@@ -99,14 +99,14 @@ export async function runPullRequestReview(parsed: ParsedCli, pr: number): Promi
       ...(values["github-token"] ? { token: values["github-token"] } : {}),
       ...(values["github-api"] ? { apiBaseUrl: values["github-api"] } : {}),
     });
-    queueCollection = combineSourceCollections(pull.as_of, [collection, {
+    queueCollection = combineSourceCollections(pull.as_of, [{
       as_of: pull.as_of, coverage: "full", changes: [currentChange], missing: [], errors: [],
-    }]);
+    }, collection]);
   } catch {
     queueCollection = {
       as_of: pull.as_of,
-      coverage: "unavailable",
-      changes: [],
+      coverage: "partial",
+      changes: [currentChange],
       errors: [{ code: "queue_collection_failed", message: "Open PR queue collection failed" }],
       missing: ["open_pr_queue"],
     };

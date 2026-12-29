@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { GitSandbox, cleanupSandboxes, git } from "../git/helpers.js";
+import { writeVerificationCache } from "../../../packages/infra/src/verification-cache.js";
 
 const root = resolve(import.meta.dirname, "../../..");
 const sourceCli = resolve(root, "packages/surfaces/src/cli/seg.ts");
@@ -95,6 +96,35 @@ async function mockPull(options: { head: string; base: string; heads?: string[];
   return { api: `http://127.0.0.1:${address.port}`, requests };
 }
 
+function seedGitHubQueueCache(cwd: string, api: string, changes: unknown[]) {
+  const request = `${api}/repos/acme/widgets/pulls?state=open&per_page=100&page=1`;
+  const key = `github-open-prs-v1:${JSON.stringify(["open-prs-v2", "acme/widgets", request])}`;
+  const result = writeVerificationCache(cwd, key, {
+    repository: "acme/widgets",
+    request,
+    as_of: "2025-01-01T00:00:00.000Z",
+    etag: '"stale"',
+    changes,
+  });
+  expect(result.issues).toEqual([]);
+}
+
+function cachedPrChange(head: string, base: string) {
+  return {
+    id: "gh:pr:123",
+    source_kind: "remote_pr",
+    head_oid: head,
+    target_content_oid: head,
+    content_oid: null,
+    base_oid: base,
+    refs: ["refs/heads/feature/immutable"],
+    as_of: "2025-01-01T00:00:00.000Z",
+    coverage: "full",
+    repository: "acme/widgets",
+    pr_number: 123,
+  };
+}
+
 function writeJson(cwd: string, name: string, value: unknown): string {
   const path = resolve(cwd, name);
   writeFileSync(path, JSON.stringify(value));
@@ -163,6 +193,52 @@ describe("T16 review-lens immutable GitHub head", () => {
     expect(output.queue_comparison.change_id).toBe("gh:pr:123");
     expect(output.report.data_completeness.open_pr_queue).toBe("partial");
     expect(output.report.data_completeness.not_measured).toContain("open_pr_queue:open_pr_queue");
+  }, 30000);
+
+  it("keeps the immutable current PR authoritative over a stale duplicate queue entry", async () => {
+    const repo = sandbox();
+    const base = repo.head();
+    repo.write("src/state.ts", "export function safeState(value: string) {\n  return value.trim();\n}\n");
+    const head = repo.commitAll("feature");
+    const mock = await mockPull({ head, base, queueStatus: 503 });
+    seedGitHubQueueCache(repo.cwd, mock.api, [cachedPrChange("a".repeat(40), "b".repeat(40))]);
+
+    const result = await run([
+      "review-lens", "--pr", "123", "--repo", "acme/widgets", "--github-api", mock.api,
+      "--cwd", repo.cwd, "--format", "json",
+    ], repo.cwd);
+
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+    const output = json(result.stdout);
+    const selected = output.queue.changes.find((change: { id: string }) => change.id === "gh:pr:123");
+    expect(output.queue.coverage).toBe("stale");
+    expect(selected).toMatchObject({
+      head_oid: head,
+      base_oid: base,
+      as_of: output.pull_request.as_of,
+    });
+    expect(output.queue_comparison.change_id).toBe("gh:pr:123");
+  }, 30000);
+
+  it("retains the current PR when queue cache merging throws", async () => {
+    const repo = sandbox();
+    const base = repo.head();
+    repo.write("src/state.ts", "export function safeState(value: string) {\n  return value.trim();\n}\n");
+    const head = repo.commitAll("feature");
+    const mock = await mockPull({ head, base, queueStatus: 503 });
+    seedGitHubQueueCache(repo.cwd, mock.api, [null]);
+
+    const result = await run([
+      "review-lens", "--pr", "123", "--repo", "acme/widgets", "--github-api", mock.api,
+      "--cwd", repo.cwd, "--format", "json",
+    ], repo.cwd);
+
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+    const output = json(result.stdout);
+    expect(output.queue.coverage).toBe("partial");
+    expect(output.queue.changes).toHaveLength(1);
+    expect(output.queue.changes[0]).toMatchObject({ id: "gh:pr:123", head_oid: head });
+    expect(output.queue_comparison.change_id).toBe("gh:pr:123");
   }, 30000);
 
   it("returns input_error instead of analyzing local HEAD when the PR object is absent", async () => {

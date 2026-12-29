@@ -100,6 +100,37 @@ describe("read-only GitHub Open PR queue", () => {
     expect(third.changes[0]?.as_of).toBe(changedAsOf);
   });
 
+  it("does not treat first-page 304 as freshness proof for a multi-page queue", async () => {
+    const cache = createMemoryGitHubCache();
+    const firstFetch = vi.fn()
+      .mockResolvedValueOnce(jsonResponse([pr(1, "1".repeat(40))], {
+        etag: '"page-1"',
+        link: '<https://api.github.com/repos/acme/widgets/pulls?state=open&per_page=100&page=2>; rel="next"',
+      }))
+      .mockResolvedValueOnce(jsonResponse([pr(2, "2".repeat(40))], { etag: '"page-2"' }));
+    const first = await call(firstFetch, cache);
+    expect(first.coverage).toBe("full");
+    expect(first.changes).toHaveLength(2);
+
+    const changedAsOf = "2026-12-29T06:00:00.000Z";
+    const secondFetch = vi.fn()
+      .mockResolvedValueOnce(jsonResponse([pr(1, "1".repeat(40))], {
+        etag: '"page-1"',
+        link: '<https://api.github.com/repos/acme/widgets/pulls?state=open&per_page=100&page=2>; rel="next"',
+      }))
+      .mockResolvedValueOnce(jsonResponse([pr(2, "3".repeat(40))], { etag: '"page-2"' }));
+    const second = await call(secondFetch, cache, changedAsOf);
+
+    expect(second.coverage).toBe("full");
+    expect(second.not_modified).toBeUndefined();
+    expect(secondFetch).toHaveBeenCalledTimes(2);
+    const firstHeaders = new Headers((secondFetch.mock.calls[0]![1] as RequestInit).headers);
+    expect(firstHeaders.has("if-none-match")).toBe(false);
+    expect(second.changes).toHaveLength(2);
+    expect(second.changes.find((change) => change.id === "gh:pr:2")?.head_oid).toBe("3".repeat(40));
+    expect(second.changes.every((change) => change.as_of === changedAsOf)).toBe(true);
+  });
+
   it("refuses a cache entry whose repository or request binding does not match", async () => {
     const mismatched: GitHubEtagCache = {
       get: () => ({

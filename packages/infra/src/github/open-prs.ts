@@ -13,6 +13,7 @@ export interface GitHubCacheEntry {
   request: string;
   as_of: string;
   etag?: string;
+  page_count?: number;
   changes: CollectedChange[];
 }
 
@@ -115,6 +116,7 @@ export async function fetchOpenPullRequests(options: GitHubQueueOptions): Promis
   const cached = cachedEntry?.repository === repository
     && cachedEntry.request === first
     && Array.isArray(cachedEntry.changes) ? cachedEntry : undefined;
+  const canRevalidateFirstPage = cached?.page_count === 1 && Boolean(cached.etag);
   const changes: CollectedChange[] = [];
   const errors: SourceError[] = [];
   const missing = new Set<string>();
@@ -129,10 +131,10 @@ export async function fetchOpenPullRequests(options: GitHubQueueOptions): Promis
       "x-github-api-version": "2022-11-28",
     };
     if (token) headers.authorization = `Bearer ${token}`;
-    if (page === 1 && cached?.etag) headers["if-none-match"] = cached.etag;
+    if (page === 1 && canRevalidateFirstPage && cached?.etag) headers["if-none-match"] = cached.etag;
     try {
       const response = await fetchImpl(url, { headers, method: "GET" });
-      if (response.status === 304 && page === 1 && cached) {
+      if (response.status === 304 && page === 1 && canRevalidateFirstPage && cached) {
         const changes = cached.changes.map((change) => ({ ...change, as_of: asOf }));
         if (cache) await cache.set(cacheKey, { ...cached, as_of: asOf, changes });
         return { as_of: asOf, coverage: "full", changes, errors: [], missing: [], not_modified: true };
@@ -177,7 +179,10 @@ export async function fetchOpenPullRequests(options: GitHubQueueOptions): Promis
   }
   const complete = errors.length === 0;
   if (complete && cache) {
-    await cache.set(cacheKey, { repository, request: first, as_of: asOf, ...(etag ? { etag } : {}), changes });
+    await cache.set(cacheKey, {
+      repository, request: first, as_of: asOf, page_count: page - 1,
+      ...(etag ? { etag } : {}), changes,
+    });
   }
   return {
     as_of: asOf,
