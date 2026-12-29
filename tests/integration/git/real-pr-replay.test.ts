@@ -88,7 +88,14 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
     writeSummary(summaryPath, summary);
     expect(failures, JSON.stringify(failures)).toEqual([]);
     for (const number of [124, 136]) {
-      expect(results.find((item) => item.pr === number)).toMatchObject({ status: "UNAVAILABLE" });
+      const result = results.find((item) => item.pr === number);
+      if (result?.status === "UNAVAILABLE") {
+        expect(result).toMatchObject({ reason: "fixed_head_or_base_object_missing" });
+      } else {
+        expect(result).toMatchObject({
+          status: "PASS", api_file_delta: 0, api_addition_delta: 0, api_deletion_delta: 0,
+        });
+      }
     }
   }, 600000);
 });

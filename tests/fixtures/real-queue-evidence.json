@@ -1,0 +1,43 @@
+{
+  "schema_version": "seg_real_queue_evidence_v1",
+  "repository": "loopx-project/loopx",
+  "as_of": "2026-12-29T11:39:52.277Z",
+  "selection": "first_50_open_pulls_with_all_file_pages",
+  "input_sha256": "66bcce68f13ac7daea932cb61bf6cb867f64dae388c6fe50025416e8a2714cd4",
+  "pull_requests": 50,
+  "file_pages": 50,
+  "filenames": 231,
+  "graph": {
+    "edges": 31,
+    "relationships": 30,
+    "readiness": 50,
+    "data_gaps": 29,
+    "transitive_closure_edges": 0
+  },
+  "benchmark": {
+    "runtime": "Node v26.3.0",
+    "warmup_iterations": 5,
+    "measured_iterations": 40,
+    "p50_ms": 1.039,
+    "p95_ms": 1.884,
+    "max_ms": 2.034,
+    "within_3s": true,
+    "order_independent": true
+  },
+  "full_open_pagination": {
+    "pull_requests": 336,
+    "pages": 4,
+    "errors": 0,
+    "missing": []
+  },
+  "etag": {
+    "conditional_304_observed": true,
+    "cache_scope": "process_memory",
+    "note": "An actively changing queue may return 200 with a new ETag instead of 304."
+  },
+  "limitations": [
+    "Filenames only; hunks, symbols and human dependency ground truth were not collected.",
+    "The first 50 open pulls are not a complete queue snapshot; later pages were not part of the benchmark input.",
+    "This is not a real 50-PR business observation window or a host-plugin residency measurement."
+  ]
+}

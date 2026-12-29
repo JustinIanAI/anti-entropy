@@ -63,9 +63,34 @@ describe("minimal real PR evidence", () => {
     for (const number of [124, 136]) {
       expect(pullRequests.find((pull: any) => pull.number === number)).toMatchObject({
         head_oid: expect.stringMatching(/^[0-9a-f]{40}$/),
-        base_oid: null,
+        base_oid: expect.stringMatching(/^[0-9a-f]{40}$/),
         local_availability: "missing",
       });
     }
+  });
+
+  it("keeps the real 50-PR queue evidence aggregate-only and bound to its exact input", () => {
+    const queue = JSON.parse(readFileSync(resolve(fixtureDirectory, "real-queue-evidence.json"), "utf8"));
+    expect(queue).toMatchObject({
+      schema_version: "seg_real_queue_evidence_v1",
+      repository: "loopx-project/loopx",
+      pull_requests: 50,
+      graph: { readiness: 50, edges: 31, relationships: 30 },
+      benchmark: { within_3s: true, order_independent: true },
+      full_open_pagination: { pull_requests: 336, pages: 4, errors: 0, missing: [] },
+      etag: { conditional_304_observed: true },
+    });
+    expect(queue.input_sha256).toMatch(/^[0-9a-f]{64}$/);
+    const forbidden = new Set(["title", "body", "comment", "patch", "source", "files", "file_paths", "raw_response"]);
+    const visit = (value: unknown): void => {
+      if (Array.isArray(value)) return value.forEach(visit);
+      if (!value || typeof value !== "object") return;
+      for (const [key, child] of Object.entries(value)) {
+        expect(forbidden.has(key), `unexpected raw queue field ${key}`).toBe(false);
+        visit(child);
+      }
+    };
+    visit(queue);
+    expect(JSON.stringify(queue)).not.toContain("/Users/");
   });
 });
