@@ -14,9 +14,9 @@
 - [x] T02 提取可执行 Schema 并完成契约澄清
   - 验证：31/31 测试通过；04 全部 JSON/YAML 样例、负例、可空 OID、引用协议、DAG 与 10KB 总包约束通过；schema:check/typecheck/build 通过
   - 状态：✅
-- [ ] T03 CLI 外壳、确定性序列化与规则注册表
+- [x] T03 CLI 外壳、确定性序列化与规则注册表
   - 验证：37/37 测试通过；用法错误退出 2、业务输入错误默认 0/strict 1；24 条规则、稳定序列化、异常隔离与 common-dir demote 通过；独立复审发现 rule feedback/promote 坏输入退出码旁路回归，已补 Exit 0/1/2 矩阵，待冻结 SHA 复审
-  - 状态：🧪 修复待复审
+  - 状态：✅ 复审 G1/G2 PROCEED @0ca6e25
 - [x] T04 不可变三元组快照与 Base-Trusted 配置
   - 验证：60/60 通过（默认 1 个真实仓用例 skip），显式启用后 #235 固定 OID 回放通过；typecheck/build/schema:check 通过，覆盖双暂存区、重命名、配置基线、symlink 与 head 漂移
   - 状态：✅
@@ -29,9 +29,9 @@
 - [x] T07 架构图提取与五类形式化不变量适配
   - 验证：141/141 通过（#235 默认 skip），typecheck/build 通过；跨层/IO/surface 绕过、网关最小路径、全局入口分母、numeric/enum、合法变体及 not_measured 覆盖，主文件拆至 290 行
   - 状态：✅
-- [ ] T08 VerifyTree DAG、剪枝、数据完备性与缓存
+- [x] T08 VerifyTree DAG、剪枝、数据完备性与缓存
   - 验证：158/158 通过（#235 默认 skip），schema:check/typecheck/build 通过；DAG 孤儿/环/依赖、必需全局节点、三态守恒、异常隔离、缓存漂移/symlink 与工作树零污染覆盖，check 输出合法完整报告；独立复审发现检测器身份缺失及 JSON 缓存偏离 SQLite WAL 契约，已补 v7 内容身份、seg.db WAL、损坏重建、SQLite 懒加载和有界锁等待，并发 cold-check 连续 3 次通过，待冻结 SHA 复审
-  - 状态：🧪 修复待复审
+  - 状态：✅ 复审 G1/G2 PROCEED @0ca6e25
 - [x] T09 L1 文档、规模、棘轮与退场规则
   - 验证：169/169 通过（#235 默认 skip），typecheck/build/schema:check/diff-check 通过；覆盖真实死链与代码块排除、ADR/冷启动预算、规模棘轮、有效/过期/畸形授权、退休路径回流与合法历史提及、surface 厚度及报告/缓存接入
   - 状态：✅
@@ -50,9 +50,9 @@
 - [x] T14 非传递队列图、符号碰撞与主题重叠
   - 验证：251/251 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；合成同文件正交 preserve、符号/hunk 冲突、直接依赖/主题/co-touch、A→B→C 不生成 A-C 直接边、unknown 与无冲突分离及确定性排序覆盖；历史 #12462/#12343 缺原始快照未冒充真实回放
   - 状态：✅
-- [ ] T15 PreflightService 与在途底座复用
+- [x] T15 PreflightService 与在途底座复用
   - 验证：272/272 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；合成四阶段 as_of 无未来泄漏、canonical/owner/gateway/polyfill/topic/preserve、离线与 partial 缺口覆盖；独立实测 service P95 51.582ms、dist CLI P95 144.701ms，均 <=200ms；真实历史 PR 时态回放留 T17；独立复审发现带快照参数会绕过 PreflightService，现明确拒绝 check-only 参数并返回用法 2，队列/配置路径统一进入服务，待冻结 SHA 复审
-  - 状态：🧪 修复待复审
+  - 状态：✅ 复审 G1/G2 PROCEED @0ca6e25
 - [x] T16 review-lens、引用物理反查与 PR 评论卡片
   - 验证：285/285 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；PR head 缺失/本地新 head/分析中漂移均 fail-closed，11/11 合成幻觉锚点拦截，blob/revision/snapshot/PR/符号/行号反查、base-only 显式校验、最多 3 根因 Markdown 与完整 JSON 保留；mock 请求仅 GET，真实 GitHub 写回审计待 T17
   - 状态：✅
@@ -68,14 +68,14 @@
 - [ ] T20 盲法消融、性能复核与 M2 准出
   - 验证：374/374 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；manifest/顺序/标签哈希、预测完整性、TP/FP/FPR/folding/preserve/citation/P95/token 与 M1/M2 paired 消融覆盖；实测 formal 9.997ms、warm 45.231ms、preflight service 98.478ms、queue P95 6.114ms；合成样本 promotion_eligible=false，Level-B 保持默认 off
   - 状态：⏸ 离线 harness/性能完成；真实仓外独立留出、标注研发分离、维护者盲评、宿主常驻零降分及 M2 净增益外部证据阻塞，未按完成勾选
-- [ ] T21 规则反馈窗口、晋升和一分钟降级
+- [x] T21 规则反馈窗口、晋升和一分钟降级
   - 验证：393/393 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；event/PR-root-rule 去重、30 天窗口与 15% 严格边界、4/20 降级、幂等 apply、common-dir override 接入和缓存隔离；新 CLI 进程即时生效且工作树不变；三通道晋升证据拒绝合成/不足指标，PR/digest 按 lifecycle 过滤，无真实晋升；补强制 negative/false-positive 计数、FPR 算术一致性和 Clopper–Pearson 上界重算，拒绝伪造 upper bound，待冻结 SHA 复审
-  - 状态：🧪 修复待复审
+  - 状态：✅ 复审 G1/G2 PROCEED @0ca6e25
 - [x] T22 高频现象指纹与只读 Playbook 目录
   - 验证：400/400 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；14 个通用条目显式覆盖 24 条规则，未知现象稳定回退；跨 PR/不同 target 指纹一致，preserve 合并且槽位符合协议；`playbook list/show` 构建后 CLI 通过，无网络、改码或样本私密数据
   - 状态：✅
 - [ ] T23 Q1–Q6、Cohort A–D 与最终发布验收
-  - 验证：410/410 通过（5 个真实回放默认 skip），含 #124/#136 的显式固定 revision 回放 5/5 通过；`q:m0` 的 Q1–Q6 离线套件全绿，typecheck/build/schema/skills/arch/self-test/diff-check 通过；141 文件、14984 LOC、最大 299 行；formal/warm/cold CLI 与 queue benchmark 通过，优化后本机 preflight service P95 6.66ms，Node 22.22.0 的 GitHub Actions run 52512630099 全绿（审计修复后的 SHA 需重新等待 CI）；补齐 claude/codex/antigravity/cursor/generic 五宿主显式 target 安装测试
+  - 验证：410/410 通过（5 个真实回放默认 skip），含 #124/#136 的显式固定 revision 回放 5/5 通过；`q:m0` 的 Q1–Q6 离线套件全绿，typecheck/build/schema/skills/arch/self-test/diff-check 通过；141 文件、14984 LOC、最大 299 行；formal/warm/cold CLI 与 queue benchmark 通过，优化后本机 preflight service P95 6.66ms，Node 22.22.0 的 GitHub Actions run 52519800971 全绿（0ca6e25，含 SQLite/并发/dist 性能）；补齐 claude/codex/antigravity/cursor/generic 五宿主显式 target 安装测试
   - Q1–Q6 边界：Q1 仅离线破坏输入和固定样本，真实维护者盲评未签署；Q2 合成七文件波通过，#12345–#12361/#12461/#12465–#12475 共 20 个真实 PR 已完成 merge-base/diff/hunk/symbol 回放，但跨 PR 同构折叠与人工 TP/FP 未验证；Q3 形式化反例与 preserve 测试通过，真实人工依赖图未标注；Q4 灰区/10KB/未知错误和报告校验通过，连续两个观察窗 `<10%` 业务阻塞及零事故无运营证据；Q5 #11639 已测得 75 个生产文件 +8699/-5761、净增 2938，分类器判定 mechanical_caller_migration=0，13 个纯删文件共 -2467；这些删减不等于样板/调用方收敛，真实迁移语义与重复代码净删减仍未标注，因此未获豁免，22 个已测 cohort PR 的分类器 mechanical 计数均为 0；#11602 已补采并回放为 26 files/+411/-175、生产 19 files/+287/-167，API 三项差为 0，仍因 non_mechanical_files_exceeded drift，尚无真实收敛豁免；Q6 缓存/降级/五宿主离线及真实首 50 PR 队列 P95 1.884ms 已通过，跨机持久缓存、宿主常驻零降分和净节省未测量
   - Cohort A–D：A 已验证 20 个 clone cohort 及 #12359/#12462/#12343 的确定性 diff/hunk/symbol，跨 PR 同构折叠、真实七克隆与 preserve ground truth 不足；B #11639/#56/#124/#136 等可回放且 API 计数一致，盲评未完成；C #83/#62/#131 入口分母可读取但存在 not_measured，不能声称完整 clean；D #235 真实仓测试及离线依赖波通过，只读调查确认 loopx-workflow 尚无 SEG 适配器/总开关，实际关闭、异常隔离和目标仓联调需参考仓接入后执行
   - 状态：⏸ 工程实现与本地/CI 自动验收完成；真实 Shadow、人工盲评、独立留出、两个观察窗、实际 rework 净节省及 Cohort A–D 运营签署外部阻塞
