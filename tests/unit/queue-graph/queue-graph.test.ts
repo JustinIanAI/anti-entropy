@@ -108,6 +108,16 @@ describe("non-transitive queue evidence graph", () => {
     expect(view.snapshot_id).not.toBe(inspect([a]).snapshot_id);
   });
 
+  it("binds caller-supplied and sequence gaps to the queue snapshot identity", () => {
+    const a = change("synthetic:external-gap");
+    const first = inspect([a], { data_gaps: ["external:one"] });
+    const second = inspect([a], { data_gaps: ["external:two"] });
+
+    expect(first.snapshot_id).not.toBe(second.snapshot_id);
+    expect(first.data_gaps).toContain("external:one");
+    expect(second.data_gaps).toContain("external:two");
+  });
+
   it("does not call hunks with unresolved hunk-level dependencies provably orthogonal", () => {
     const a = change("synthetic:hunk-dep-a", {
       hunks: [{ path: "src/locator.ts", start: 10, end: 20, depends_on: ["synthetic:other-hunk"] }],

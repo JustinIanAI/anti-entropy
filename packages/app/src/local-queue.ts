@@ -77,9 +77,12 @@ export function inspectLocalQueue(input: {
   const coverage = input.collection?.coverage ?? "full";
   const missing = unique(input.collection?.missing ?? input.data?.missing ?? []);
   const errors: SourceError[] = input.collection?.errors ?? input.data?.errors ?? [];
+  const dataGaps = unique([
+    ...(input.data?.data_gaps ?? []), ...analysis.dataGaps, ...sequenceAnalysis.dataGaps,
+  ]);
   const identityInput = input.collection
-    ? { base, asOf, changes: analysis.changes, edges: analysis.edges, preserve: analysis.preserve, coverage, missing, errors, dataGaps: analysis.dataGaps }
-    : { base, asOf, changes: analysis.changes, edges: analysis.edges, preserve: analysis.preserve, dataGaps: analysis.dataGaps };
+    ? { base, asOf, changes: analysis.changes, edges: analysis.edges, preserve: analysis.preserve, coverage, missing, errors, dataGaps }
+    : { base, asOf, changes: analysis.changes, edges: analysis.edges, preserve: analysis.preserve, dataGaps };
   const identity = createHash("sha256").update(stableStringify(identityInput)).digest("hex").slice(0, 20);
 
   return {
@@ -99,7 +102,7 @@ export function inspectLocalQueue(input: {
     transitive_closure: sequenceAnalysis.transitiveClosure,
     fold_groups: analysis.foldGroups,
     mixed_changes: analysis.mixedChanges,
-    data_gaps: unique([...(input.data?.data_gaps ?? []), ...analysis.dataGaps, ...sequenceAnalysis.dataGaps]),
+    data_gaps: dataGaps,
     ...(input.collection || input.data?.errors ? { errors } : {}),
   };
 }
