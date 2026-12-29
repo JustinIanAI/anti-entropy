@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
-import { InputError, demoteRule } from "@seg/app";
+import { InputError, demoteRule, inspectSnapshot, type SnapshotRequest } from "@seg/app";
 import { RULES, SEG_VERSION, stableStringify } from "@seg/core";
 
 const USAGE = `seg <command> [options]
@@ -25,7 +25,19 @@ function options(argv: string[]) {
       snapshot: { type: "string" },
       input: { type: "string" },
       target: { type: "string" },
+      "target-oid": { type: "string" },
       base: { type: "string" },
+      "base-oid": { type: "string" },
+      "config-base": { type: "string" },
+      "expected-head": { type: "string" },
+      "remote-head": { type: "string" },
+      "remote-pr-head": { type: "string" },
+      remote: { type: "string" },
+      repository: { type: "string" },
+      "captured-at": { type: "string" },
+      goal: { type: "string" },
+      intent: { type: "string" },
+      paths: { type: "string" },
       repo: { type: "string" },
       pr: { type: "string" },
       cwd: { type: "string" },
@@ -74,6 +86,48 @@ async function main(): Promise<number> {
     if (command === "self-test") {
       process.stdout.write(`${stableStringify({ schema_version: "seg_self_test_v1", status: "ok", rules: RULES.length })}\n`);
       return 0;
+    }
+
+    if (command === "check" || command === "preflight") {
+      const requestedTarget = parsed.values.target
+        ?? (parsed.values.pr !== undefined ? "remote_pr_head" : "head");
+      let targetKind: SnapshotRequest["targetKind"];
+      if (requestedTarget === "head" || requestedTarget === "commit") {
+        targetKind = "commit";
+      } else if (requestedTarget === "staged" || requestedTarget === "worktree") {
+        targetKind = requestedTarget;
+      } else if (requestedTarget === "remote" || requestedTarget === "remote_pr_head") {
+        targetKind = "remote_pr_head";
+      } else {
+        throw new UsageError(`unsupported --target: ${requestedTarget}`);
+      }
+
+      const result = inspectSnapshot({
+        cwd: parsed.values.cwd ?? process.cwd(),
+        repository: parsed.values.repository ?? parsed.values.repo,
+        configBaseOid: parsed.values["config-base"],
+        baseOid: parsed.values["base-oid"] ?? parsed.values.base,
+        targetKind,
+        targetOid: parsed.values["target-oid"],
+        expectedHeadOid: parsed.values["expected-head"],
+        remotePrHeadOid: parsed.values["remote-pr-head"] ?? parsed.values["remote-head"],
+        prNumber: parsed.values.pr === undefined ? undefined : Number(parsed.values.pr),
+        remote: parsed.values.remote,
+        capturedAt: parsed.values["captured-at"],
+        goal: parsed.values.goal,
+        intent: parsed.values.intent,
+      });
+      if (result.ok) {
+        process.stdout.write(`${stableStringify({
+          schema_version: "seg_snapshot_result_v1",
+          analysis_status: "snapshot_ready",
+          snapshot: result.snapshot,
+          config: result.config,
+        })}\n`);
+        return 0;
+      }
+      process.stdout.write(`${stableStringify(result.report)}\n`);
+      return strict ? 1 : 0;
     }
 
     throw new UsageError(`unknown command: ${[command, subcommand].filter(Boolean).join(" ")}`);
