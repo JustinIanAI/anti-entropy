@@ -26,6 +26,8 @@ export * from "./self-test.js";
 export * from "./verification-cache-key.js";
 export * from "./verify-snapshot.js";
 export * from "./citation-verifier.js";
+export * from "./digest-build.js";
+export * from "./digest-types.js";
 export * from "./citation-git-reader.js";
 export * from "./analyze-diff.js";
 export * from "@seg/app/errors";

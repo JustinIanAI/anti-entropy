@@ -62,9 +62,9 @@
 - [x] T18 Level-B 精确引用与跨运行时词表对称
   - 验证：327/327 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；20 项语言无关引用表覆盖解构/遮蔽/别名/重导出/循环歧义/Python 相对导入，全树残留与 unresolved 并存、off/partial 不猜 clean、闭集双向漂移与 consumer-only 死字面量、缓存隔离覆盖；无重型默认 LSP/二进制依赖
   - 状态：✅
-- [ ] T19 digest build 与跨 PR 顶层收敛方案单
-  - 验证：聚合阈值、重复与过期快照、无数据状态、只读 Markdown
-  - 状态：⏳
+- [x] T19 digest build 与跨 PR 顶层收敛方案单
+  - 验证：347/347 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；2 PR 阈值边界、同 PR 多根因/重复/新旧 revision、14d/未来/as_of、坏报告与关键 partial 排除、输入重排稳定、Markdown 六要素、无数据及零 Git/GitHub 写调用覆盖；仅消费显式报告，不主动采集或建单
+  - 状态：✅
 - [ ] T20 盲法消融、性能复核与 M2 准出
   - 验证：仓外冻结留出集与净增益；外部证据不得伪造
   - 状态：⏳

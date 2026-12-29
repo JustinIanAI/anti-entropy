@@ -7,7 +7,7 @@ Commands:
   review-lens --pr <N> [--input <report.json|->] [--repo <owner/name>] [--format json|markdown-comment]
   verify-citations --input <verdict.json|-> --snapshot <report|snapshot.json> [--pr <N>] [--strict]
   queue inspect [--input <queue.json>|--github [--repo <owner/name>] [--worktrees]] [--as-of <RFC3339>]
-  digest build [--input <queue.json>] [--format json|markdown]
+  digest build [--input <queue.json|entries.json>] [--format json|markdown] [--since <RFC3339|14d|24h>] [--as-of <RFC3339>] [--min-occurrences <N>]
   plugin install --target <dir> [--host generic|claude|codex] [--with-git-hooks]
   rule demote --rule <id> --reason <text> [--format json]
   self-test [--strict-self-check]
@@ -41,6 +41,8 @@ export function parseCliOptions(argv: string[]) {
       repository: { type: "string" },
       "captured-at": { type: "string" },
       "as-of": { type: "string" },
+      since: { type: "string" },
+      "min-occurrences": { type: "string" },
       github: { type: "boolean", default: false },
       worktrees: { type: "boolean", default: false },
       "github-api": { type: "string" },

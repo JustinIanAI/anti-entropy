@@ -110,24 +110,51 @@ export async function runDigestBuild(parsed: ParsedCli): Promise<number> {
   if (parsed.positionals[1] !== "build") throw new UsageError("digest requires build");
   const values = parsed.values;
   const cwd = values.cwd ?? process.cwd();
-  const { buildEmptyDigest, inspectLocalQueue } = await import("@seg/app/queue");
-  const queue = inspectLocalQueue(values.input
-    ? { data: readJson(cwd, values.input) as LocalQueueInput }
-    : {});
-  const digest = queue.changes.length === 0
-    ? buildEmptyDigest(queue)
-    : {
-        schema_version: "seg_digest_build_v1" as const,
-        status: "unavailable" as const,
-        reason: "llm_digest_not_measured",
-        queue_snapshot_id: queue.snapshot_id,
-        markdown: "## Queue digest\n\nStatus: unavailable (local queue found; semantic digest was not measured).\n",
-      };
-  if (values.format === "markdown") {
-    process.stdout.write(digest.markdown);
-    return 0;
+  if (values.format !== "json" && values.format !== "markdown") {
+    throw new InputError("unsupported_format", "use json or markdown");
   }
-  if (values.format !== "json") throw new InputError("unsupported_format", "use json or markdown");
-  process.stdout.write(`${stableStringify(digest)}\n`);
-  return 0;
+  const rawInput = values.input ? readJson(cwd, values.input) : undefined;
+  let emptyDigest: { markdown: string } | undefined;
+  const hasEntries = Array.isArray(rawInput)
+    || Boolean(rawInput && typeof rawInput === "object"
+      && Object.prototype.hasOwnProperty.call(rawInput, "entries"));
+  if (!hasEntries) {
+    const { buildEmptyDigest, inspectLocalQueue } = await import("@seg/app/queue");
+    const queue = inspectLocalQueue(values.input ? { data: rawInput as LocalQueueInput } : {});
+    if (queue.changes.length === 0) emptyDigest = buildEmptyDigest(queue);
+  }
+
+  let minOccurrences: number | undefined;
+  if (values["min-occurrences"] !== undefined) {
+    minOccurrences = Number(values["min-occurrences"]);
+    if (!Number.isInteger(minOccurrences) || minOccurrences < 1) {
+      throw new UsageError("--min-occurrences must be an integer >= 1");
+    }
+  }
+  const { buildConvergenceDigest } = await import("@seg/app");
+  try {
+    const digest = buildConvergenceDigest(emptyDigest ? { changes: [] } : rawInput ?? {}, {
+      asOf: values["as-of"],
+      since: values.since,
+      minOccurrences,
+    });
+    if (emptyDigest) {
+      process.stdout.write(values.format === "markdown" ? emptyDigest.markdown : `${stableStringify(emptyDigest)}\n`);
+      return 0;
+    }
+    process.stdout.write(values.format === "markdown" ? digest.markdown : `${stableStringify(digest)}\n`);
+    return 0;
+  } catch (error) {
+    if (!(error instanceof InputError)) throw error;
+    const strict = values.strict || values["strict-self-check"];
+    const output = {
+      schema_version: "seg_convergence_digest_v1",
+      status: "input_error",
+      analysis_status: "input_error",
+      reason: error.code,
+      error: { code: error.code, message: error.message },
+    };
+    process.stdout.write(`${stableStringify(output)}\n`);
+    return strict ? 1 : 0;
+  }
 }
