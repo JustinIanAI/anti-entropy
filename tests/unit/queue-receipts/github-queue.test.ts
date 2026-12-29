@@ -156,6 +156,74 @@ describe("read-only GitHub Open PR queue", () => {
     expect(second.changes.every((change) => change.as_of === changedAsOf)).toBe(true);
   });
 
+  it("does not follow a cross-origin cached next_url with the GitHub token", async () => {
+    const first = "https://api.github.com/repos/acme/widgets/pulls?state=open&per_page=100&page=1";
+    const cache: GitHubEtagCache = {
+      get: () => ({
+        repository: "acme/widgets",
+        request: first,
+        as_of: asOf,
+        changes: [],
+        pages: [{
+          url: first,
+          etag: '"secret"',
+          changes: [],
+          next_url: "https://attacker.invalid/collect?page=2",
+        }],
+      }),
+      set: () => undefined,
+    };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([]));
+    const result = await call(fetchMock, cache);
+
+    expect(result.coverage).toBe("full");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe(first);
+    const headers = new Headers((fetchMock.mock.calls[0]?.[1] as RequestInit).headers);
+    expect(headers.get("authorization")).toBe("Bearer secret-token");
+  });
+
+  it("keeps the empty terminal page bounded across repeated ETag revalidations", async () => {
+    const cache = createMemoryGitHubCache();
+    const requestCounts: number[] = [];
+
+    for (let run = 0; run < 4; run += 1) {
+      const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input));
+        const page = url.searchParams.get("page");
+        const etag = page === "1" ? '"page-1"' : '"page-2"';
+        if (new Headers(init?.headers).get("if-none-match") === etag) {
+          return new Response(null, { status: 304, headers: { etag } });
+        }
+        return jsonResponse(page === "1" ? [pr(19, "c".repeat(40))] : [], { etag });
+      });
+      const result = await call(fetchMock, cache, `2026-12-30T0${run}:00:00.000Z`);
+      expect(result.coverage).toBe("full");
+      requestCounts.push(fetchMock.mock.calls.length);
+    }
+
+    expect(requestCounts).toEqual([1, 2, 2, 2]);
+    const entry = [...cache.entries.values()][0];
+    expect(entry?.pages).toHaveLength(2);
+    expect(entry?.changes).toHaveLength(1);
+  });
+
+  it("stops at the explicit pagination cap instead of following unbounded pages", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get("page"));
+      const next = `<https://api.github.com/repos/acme/widgets/pulls?state=open&per_page=100&page=${page + 1}>; rel="next"`;
+      return jsonResponse([pr(page, String(page).repeat(40))], { link: next });
+    });
+
+    const result = await call(fetchMock);
+
+    expect(result.coverage).toBe("partial");
+    expect(result.missing).toContain("open_pr_page_limit");
+    expect(result.errors.some((error) => error.code === "page_limit_exceeded")).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(100);
+  });
+
   it("refuses a cache entry whose repository or request binding does not match", async () => {
     const mismatched: GitHubEtagCache = {
       get: () => ({

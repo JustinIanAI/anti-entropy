@@ -2,6 +2,8 @@ import type { CollectedChange, SourceCollection, SourceError } from "../queue/so
 
 import { readVerificationCache, writeVerificationCache } from "../verification-cache.js";
 
+const MAX_QUEUE_PAGES = 100;
+
 interface GitHubPull {
   number: number;
   head?: { sha?: string; ref?: string };
@@ -90,6 +92,23 @@ function nextLink(response: Response, origin: string): string | null {
   return null;
 }
 
+function isQueuePageUrl(value: unknown, first: URL): value is string {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    const page = Number(url.searchParams.get("page"));
+    return url.origin === first.origin
+      && url.username === ""
+      && url.password === ""
+      && url.pathname === first.pathname
+      && url.searchParams.get("state") === "open"
+      && url.searchParams.get("per_page") === "100"
+      && Number.isSafeInteger(page) && page >= 1;
+  } catch {
+    return false;
+  }
+}
+
 function nextPageUrl(current: string, page: number): string {
   const url = new URL(current);
   url.searchParams.set("page", String(page + 1));
@@ -123,14 +142,20 @@ export async function fetchOpenPullRequests(options: GitHubQueueOptions): Promis
   const api = (options.apiBaseUrl ?? "https://api.github.com").replace(/\/$/, "");
   const origin = new URL(api).origin;
   const first = `${api}/repos/${repository}/pulls?state=open&per_page=100&page=1`;
+  const firstUrl = new URL(first);
   const cacheKey = JSON.stringify(["open-prs-v2", repository, first]);
   const cachedEntry = await cache?.get(cacheKey);
   const cached = cachedEntry?.repository === repository
     && cachedEntry.request === first
     && Array.isArray(cachedEntry.changes) ? cachedEntry : undefined;
   const cachedPages = new Map<string, GitHubCachedPage>();
-  for (const page of cached?.pages ?? []) {
-    if (page && typeof page.url === "string" && Array.isArray(page.changes)) cachedPages.set(page.url, page);
+  for (const cachedPage of cached?.pages ?? []) {
+    if (cachedPage
+      && isQueuePageUrl(cachedPage.url, firstUrl)
+      && Array.isArray(cachedPage.changes)
+      && (cachedPage.next_url === null || isQueuePageUrl(cachedPage.next_url, firstUrl))) {
+      cachedPages.set(cachedPage.url, cachedPage);
+    }
   }
   if (cached && !cached.pages && cached.page_count === 1) {
     cachedPages.set(first, { url: first, etag: cached.etag, changes: cached.changes, next_url: null });
@@ -143,6 +168,11 @@ export async function fetchOpenPullRequests(options: GitHubQueueOptions): Promis
   let page = 1;
 
   while (url) {
+    if (page > MAX_QUEUE_PAGES) {
+      errors.push(failure("page_limit_exceeded", `Open PR queue exceeds ${MAX_QUEUE_PAGES} pages`, token, undefined, page));
+      missing.add("open_pr_page_limit");
+      break;
+    }
     const requestUrl: string = url;
     const cachedPage = cachedPages.get(requestUrl);
     const headers: Record<string, string> = {
@@ -156,11 +186,12 @@ export async function fetchOpenPullRequests(options: GitHubQueueOptions): Promis
       const response = await fetchImpl(requestUrl, { headers, method: "GET" });
       if (response.status === 304 && cachedPage) {
         const pageChanges = cachedPage.changes.map((change) => ({ ...change, as_of: asOf }));
-        const nextUrl: string = cachedPage.next_url ?? nextPageUrl(requestUrl, page);
         changes.push(...pageChanges);
+        const nextUrl: string | null = cachedPage.next_url
+          ?? (cachedPage.changes.length === 0 ? null : nextPageUrl(requestUrl, page));
         pageEvidence.push({ ...cachedPage, changes: pageChanges, next_url: nextUrl });
         url = nextUrl;
-        page += 1;
+        if (nextUrl) page += 1;
         continue;
       }
       if (!response.ok) {
