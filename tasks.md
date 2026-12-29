@@ -46,16 +46,18 @@
   - 状态：✅
 - [x] T13 GitHub ETag、Worktree 与原生收据适配器
   - 验证：237/237 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；本地 mock 覆盖 ETag/304、分页/限流/断网、同 head/content 去重与 refs 保留、多 worktree、收据七态及缓存挥发性字段隔离；真实 GitHub 与 loopx writer 互操作仍待授权
+  - 补充验证：Open PR ETag 已接入 Git common-dir 持久缓存并与 `as_of` 解耦；逐页保存 validator，缓存 URL 重验 origin/仓库路径，末页后补探且空页终止，100 页上限输出 `page_limit_exceeded/open_pr_page_limit`；两个独立 CLI 进程及连续四轮空页 ETag 验证通过。独立复审范围 `d50136e...a0361cd`，最终 G1–G6 PROCEED
   - 状态：✅
 - [x] T14 非传递队列图、符号碰撞与主题重叠
   - 验证：251/251 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；合成同文件正交 preserve、符号/hunk 冲突、直接依赖/主题/co-touch、A→B→C 不生成 A-C 直接边、unknown 与无冲突分离及确定性排序覆盖；历史 #12462/#12343 缺原始快照未冒充真实回放
-  - 补充验证：跨 change 的规范化 AST 骨架经 3-gram/MinHash/LSH 生成直接 clone candidate 边并接入 queue inspect；3 个新测试覆盖同 PR 排除、短函数/低相似过滤、preserve 和重排稳定，真实 Cohort A 回放另见 T17/T23；独立复审范围 `dea0d7e...bc09fac`，结论 PROCEED（非阻断残余：悬空 clone 端点与既有非依赖边语义待统一）
+  - 补充验证：跨 change 的规范化 AST 骨架经 3-gram/MinHash/LSH 生成直接 clone candidate 边并接入 queue inspect；3 个新测试覆盖同 PR 排除、短函数/低相似过滤、preserve 和重排稳定，真实 Cohort A 回放另见 T17/T23；独立复审范围 `dea0d7e...bc09fac`，结论 PROCEED。后续审计已让悬空非依赖边离开图并写入 `unknown_edge_endpoint`，合并 input/analysis/sequence/external data gaps 入快照身份，并增加 `mixed_status=full/partial/unknown` 与 `mixed_unknown_changes`，不以空 `mixed_changes` 冒充已检测无混合；范围 `d50136e...a0361cd` 复审 PROCEED
   - 状态：✅
 - [x] T15 PreflightService 与在途底座复用
   - 验证：272/272 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；合成四阶段 as_of 无未来泄漏、canonical/owner/gateway/polyfill/topic/preserve、离线与 partial 缺口覆盖；独立实测 service P95 51.582ms、dist CLI P95 144.701ms，均 <=200ms；真实历史 PR 时态回放留 T17；独立复审发现带快照参数会绕过 PreflightService，现明确拒绝 check-only 参数并返回用法 2，队列/配置路径统一进入服务，待冻结 SHA 复审
   - 状态：✅ 复审 G1/G2 PROCEED @0ca6e25
 - [x] T16 review-lens、引用物理反查与 PR 评论卡片
   - 验证：285/285 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；PR head 缺失/本地新 head/分析中漂移均 fail-closed，11/11 合成幻觉锚点拦截，blob/revision/snapshot/PR/符号/行号反查、base-only 显式校验、最多 3 根因 Markdown 与完整 JSON 保留；mock 请求仅 GET，真实 GitHub 写回审计待 T17
+  - 补充验证：可信 PR 编号只来自 `snapshot.pr_number` 或显式 `expectedPrNumber`，verdict/citation 自报编号不再通过无绑定校验，冲突和未验证分别 fail-closed；`review-lens --pr` 合并 Open PR 队列并输出 `queue/queue_comparison`，当前不可变 PR 对同 ID stale 记录 first-wins，列表 HTTP 失败或合并异常仍保留当前 PR 并标记 partial/未测量。独立复审范围 `d50136e...a0361cd` PROCEED
   - 状态：✅
 - [ ] T17 M1 本地固定 revision、真实 PR 补采与 Shadow 验收
   - 验证：31 个固定 PR 已纳入回放（新增 #11602）；原 30 个样本中，原始只读根 28 PASS + #124/#136 UNAVAILABLE，临时补对象后 30/30 PASS，#235 真实仓 4/4；回放改用生产 merge-base 作为 diff_base 后，#11639 为 101 files/+9618/-5805、三项 API 差均 0，#124/#136 同样为 0；新增 20 个 clone cohort PR 全部 PASS，共 555 hunks/558 symbols，只证明确定性覆盖；真实首 50 PR（231 文件名、31 edges/30 relationships）P95 1.884ms、顺序无关，全量打开队列 336 PR/4 页无错误，真实条件请求观察到 304；仅最小 OID/计数/时间戳和脱敏聚合入库；对 #12359 的完整不可变 `check` 因 base 缺 `.seg/architecture.yaml` 返回 `missing_config/input_error`，不能计作 Shadow clean 或 FP=0，真实 GitHub #12359 只读 `review-lens` 绑定与投影已跑通
@@ -78,7 +80,7 @@
   - 验证：400/400 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；14 个通用条目显式覆盖 24 条规则，未知现象稳定回退；跨 PR/不同 target 指纹一致，preserve 合并且槽位符合协议；`playbook list/show` 构建后 CLI 通过，无网络、改码或样本私密数据
   - 状态：✅
 - [ ] T23 Q1–Q6、Cohort A–D 与最终发布验收
-  - 验证：默认 413/413 通过（5 个真实回放默认 skip），显式启用真实回放时 418/418 通过，含 #124/#136 与 #235 固定 revision；`q:m0` 的 Q1–Q6 离线套件全绿，typecheck/build/schema/skills/arch/self-test 通过；142 文件、15081 LOC、最大 299 行；formal/warm/cold CLI 与 queue benchmark 通过（本次 synthetic queue total P95 2.096ms），优化后本机 preflight service P95 6.66ms，Node 22.22.0 的 GitHub Actions run 52519800971 全绿（0ca6e25，含 SQLite/并发/dist 性能）；补齐 claude/codex/antigravity/cursor/generic 五宿主显式 target 安装测试；跨 PR clone 补充实现及严格真实回放经独立复审 `dea0d7e...bc09fac` PROCEED
+  - 验证：默认 428/428 通过（5 个真实回放默认 skip，合计 433 项），显式启用全部真实回放时 433/433 通过，含 #124/#136 与 #235 固定 revision；`q:m0` 的 Q1–Q6 离线套件全绿，typecheck/build/schema/skills/arch/self-test 通过；142 文件、15254 LOC、最大 299 行；formal/warm/cold CLI 与 queue benchmark 通过（本次 synthetic queue total P95 2.096ms），优化后本机 preflight service P95 6.66ms，Node 22.22.0 的 GitHub Actions run 52519800971 全绿（0ca6e25，含 SQLite/并发/dist 性能）；补齐 claude/codex/antigravity/cursor/generic 五宿主显式 target 安装测试；跨 PR clone 补充实现及严格真实回放经独立复审 `dea0d7e...bc09fac` PROCEED；后续队列身份/引用绑定/当前 PR 合并/混合证据/逐页 ETag 与分页上限经 `d50136e...a0361cd` 多轮阻断修复后 G1–G6 PROCEED，最终显式真实回放 `failures=[]`、20/20、337 functions、108 candidates、边与队列确定性均为 true
   - Q1–Q6 边界：Q1 仅离线破坏输入和固定样本，真实维护者盲评未签署；Q2 合成七文件波通过，#12345–#12361/#12461/#12465–#12475 共 20 个真实 PR 已完成 merge-base/diff/hunk/symbol 及跨 PR AST 候选回放：337 个函数产生 108 个候选 PR 对，完整队列顺序确定，但真实同构根因折叠、语义等价与人工 TP/FP 未验证；Q3 形式化反例与 preserve 测试通过，真实人工依赖图未标注；Q4 灰区/10KB/未知错误和报告校验通过，连续两个观察窗 `<10%` 业务阻塞及零事故无运营证据；Q5 #11639 已测得 75 个生产文件 +8699/-5761、净增 2938，分类器判定 mechanical_caller_migration=0，13 个纯删文件共 -2467；这些删减不等于样板/调用方收敛，真实迁移语义与重复代码净删减仍未标注，因此未获豁免，22 个已测 cohort PR 的分类器 mechanical 计数均为 0；#11602 已补采并回放为 26 files/+411/-175、生产 19 files/+287/-167，API 三项差为 0，仍因 non_mechanical_files_exceeded drift，尚无真实收敛豁免；Q6 缓存/降级/五宿主离线及真实首 50 PR 队列 P95 1.884ms 已通过，跨机持久缓存、宿主常驻零降分和净节省未测量
   - Cohort A–D：A 已验证 20 个 clone cohort 及 #12359/#12462/#12343 的确定性 diff/hunk/symbol，并在 20 个 clone cohort 上生成跨 PR AST 候选边；真实七克隆归属、同构折叠准确率与 preserve ground truth 仍不足；B #11639/#56/#124/#136 等可回放且 API 计数一致，盲评未完成；C #83/#62/#131 入口分母可读取但存在 not_measured，不能声称完整 clean；D #235 真实仓测试及离线依赖波通过；loopx-workflow 最小 SEG 适配器、总开关和异常撤退已在 `feature/seg-shadow-adapter` 通过 30/30 隔离测试及独立复审（tree `d7eb7dd`），但具备 SEG 配置的真实目标仓完整 review 观测、`workflow_delivery_view_v1` 契约和连续运营观察仍未验证
   - 状态：⏸ 工程实现与本地/CI 自动验收完成；真实 Shadow、人工盲评、独立留出、两个观察窗、实际 rework 净节省及 Cohort A–D 运营签署外部阻塞
