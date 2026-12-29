@@ -49,6 +49,14 @@ export interface QueueEdge {
   refs: string[];
 }
 
+export interface CloneFunctionEvidence {
+  change_id: string;
+  path: string;
+  start_line: number;
+  end_line: number;
+  tokens: readonly string[];
+}
+
 export interface QueueRelationship {
   from: string;
   to: string;
@@ -103,6 +111,7 @@ export interface LocalQueueInput {
   as_of?: string;
   changes?: QueueChange[];
   edges?: QueueEdge[];
+  clone_functions?: CloneFunctionEvidence[];
   preserve?: string[];
   sequence?: string[];
   missing?: string[];

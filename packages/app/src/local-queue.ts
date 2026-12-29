@@ -3,6 +3,7 @@ import { stableStringify } from "@seg/core";
 import type { SourceCollection, SourceError } from "@seg/infra";
 import { InputError } from "@seg/app/errors";
 import { analyzeQueueEvidence } from "./queue-evidence.js";
+import { detectCloneCandidates } from "./clone-candidates.js";
 import { analyzeQueueSequence } from "./queue-sequence.js";
 import { dedupeQueueChanges } from "./queue-sources.js";
 import type { LocalQueueInput, QueueChange, QueueView } from "./queue-contracts.js";
@@ -10,7 +11,7 @@ import type { LocalQueueInput, QueueChange, QueueView } from "./queue-contracts.
 export type {
   LocalQueueInput, QueueChange, QueueEdge, QueueView, QueueRole, QueueHealth,
   QueueEdgeKind, QueueHunk, QueueRelationship, QueueReadiness, QueueClosureEntry,
-  QueueFoldGroup, GraphAnalysis,
+  QueueFoldGroup, GraphAnalysis, CloneFunctionEvidence,
 } from "./queue-contracts.js";
 
 function unique(values: readonly string[]): string[] {
@@ -65,9 +66,10 @@ export function inspectLocalQueue(input: {
   }
 
   const base = input.data?.base_oid ?? (input.collection ? "unresolved" : "local-queue");
+  const cloneEdges = detectCloneCandidates(input.data?.clone_functions ?? []);
   const analysis = analyzeQueueEvidence({
     changes,
-    edges: input.data?.edges ?? [],
+    edges: [...(input.data?.edges ?? []), ...cloneEdges],
     preserve: input.data?.preserve ?? [],
   });
   const sequenceAnalysis = analyzeQueueSequence(analysis.changes, analysis.edges, analysis.relationships);

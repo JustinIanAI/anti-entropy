@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createTreeSitterAstOracle } from "@seg/infra";
 import {
+  analyzeQueueEvidence, detectCloneCandidates, type CloneFunctionEvidence, type QueueChange,
+} from "@seg/app";
+import {
   architectureReplay, diffReplay, evidence, hasCommit, queueReplay,
   repositoryPath, writeSummary,
 } from "./real-pr-replay-support.js";
@@ -20,6 +23,8 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
     const results: Array<Record<string, unknown>> = [];
     const failures: string[] = [];
     const queueChanges = [];
+    const cloneChanges: QueueChange[] = [];
+    const cloneFunctions: CloneFunctionEvidence[] = [];
     const queuePulls = new Set([12359, 12462, 12343]);
     const cloneCohort = new Set([
       12345, 12346, 12347, 12348, 12349, 12350, 12352, 12353, 12354, 12355,
@@ -52,6 +57,11 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
             Object.assign(result, replay.metrics);
             result.status = "PASS";
             if (queuePulls.has(pull.number)) queueChanges.push(replay.change);
+            if (cloneCohort.has(pull.number)) {
+              cloneChanges.push(replay.change);
+              cloneFunctions.push(...replay.cloneFunctions);
+              result.clone_functions = replay.cloneFunctions.length;
+            }
             if (pull.number === 56 && (!replay.metrics.drift || replay.metrics.commits !== 31)) {
               failures.push(`${key}:expected_severe_scope_drift`);
             }
@@ -84,6 +94,30 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
     } catch {
       failures.push("loopx:queue");
     }
+    let cloneEvidenceSummary: Record<string, unknown> | undefined;
+    try {
+      const cloneEdges = detectCloneCandidates(cloneFunctions);
+      const reordered = detectCloneCandidates([...cloneFunctions].reverse());
+      const graph = analyzeQueueEvidence({ changes: cloneChanges, edges: cloneEdges });
+      const pairSummaries = cloneEdges.map((edge) => ({
+        from: edge.from,
+        to: edge.to,
+        evidence_refs: edge.refs.length,
+        max_similarity: Math.max(...edge.refs.map((ref) => Number(/@([0-9.]+)$/.exec(ref)?.[1] ?? 0))),
+      }));
+      cloneEvidenceSummary = {
+        changes: cloneChanges.length,
+        functions: cloneFunctions.length,
+        candidate_edges: cloneEdges.length,
+        candidate_pr_pairs: new Set(cloneEdges.map((edge) => `${edge.from}\0${edge.to}`)).size,
+        prs_with_candidates: new Set(cloneEdges.flatMap((edge) => [edge.from, edge.to])).size,
+        deterministic: JSON.stringify(cloneEdges) === JSON.stringify(reordered),
+        graph_clone_relationships: graph.relationships.filter((item) => item.relationship === "clone_candidate").length,
+        pairs: pairSummaries,
+      };
+    } catch {
+      failures.push("loopx:cross-pr-clone-candidates");
+    }
     const summary = {
       schema_version: "seg_real_pr_replay_summary_v1",
       acquired_at: evidence.acquired_at,
@@ -93,6 +127,7 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
       ground_truth: "not_inferred_from_review_counts",
       direct_edge: "synthetic_topology_only_not_a_real_pr_dependency_claim",
       queue,
+      clone_cohort: cloneEvidenceSummary,
       results,
       failures,
     };

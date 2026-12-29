@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   analyzeArchitecture, analyzeDiff, analyzeQueueEvidence, analyzeQueueSequence,
-  assessScope, type QueueChange, type TrustedConfig,
+  assessScope, normalizeFunctionSkeleton, type CloneFunctionEvidence,
+  type QueueChange, type TrustedConfig,
 } from "@seg/app";
 import { findEntrypointCoverageGaps, type AstOraclePort } from "@seg/core";
 
@@ -103,28 +104,46 @@ function hunkRanges(diff: string, paths: Set<string>): Map<string, Array<{ start
 
 async function addSymbols(
   cwd: string, head: string, change: QueueChange, oracle: AstOraclePort,
-): Promise<number> {
+): Promise<{ count: number; cloneFunctions: CloneFunctionEvidence[] }> {
   let count = 0;
+  const cloneFunctions: CloneFunctionEvidence[] = [];
+  const seenFunctions = new Set<string>();
   for (const hunk of change.hunks ?? []) {
     if (!/\.(?:ts|mts|cts|js|mjs|cjs|py)$/.test(hunk.path)) continue;
     const source = readBlob(cwd, head, hunk.path);
     if (source === undefined) continue;
     try {
       const parsed = await oracle.parse({ path: hunk.path, source });
-      hunk.symbols = parsed.functions.filter((fn) => fn.name
-        && fn.node.startLine <= hunk.end && fn.node.endLine >= hunk.start)
-        .map((fn) => fn.name!);
+      const functions = parsed.functions.filter((fn) =>
+        fn.node.startLine <= hunk.end && fn.node.endLine >= hunk.start);
+      hunk.symbols = functions.filter((fn) => fn.name).map((fn) => fn.name!);
       count += new Set(hunk.symbols).size;
+      for (const fn of functions) {
+        const key = `${hunk.path}:${fn.node.startLine}:${fn.node.endLine}`;
+        if (seenFunctions.has(key)) continue;
+        seenFunctions.add(key);
+        cloneFunctions.push({
+          change_id: change.id,
+          path: hunk.path,
+          start_line: fn.node.startLine,
+          end_line: fn.node.endLine,
+          tokens: normalizeFunctionSkeleton(fn, source),
+        });
+      }
     } catch {
       // Hunks remain usable when a language cannot be resolved; no symbol is guessed.
     }
   }
-  return count;
+  return { count, cloneFunctions };
 }
 
 export async function diffReplay(
   cwd: string, pull: PullEvidence, oracle: AstOraclePort, withHunks = false,
-): Promise<{ metrics: Record<string, unknown>; change: QueueChange }> {
+): Promise<{
+  metrics: Record<string, unknown>;
+  change: QueueChange;
+  cloneFunctions: CloneFunctionEvidence[];
+}> {
   const base = pull.base_oid!;
   const head = pull.head_oid;
   const diffBase = gitReadonly(cwd, ["merge-base", base, head]);
@@ -149,12 +168,15 @@ export async function diffReplay(
   };
   let symbolCount = 0;
   let hunkCount = 0;
+  let cloneFunctions: CloneFunctionEvidence[] = [];
   if (withHunks) {
     const diff = gitReadonly(cwd, ["diff", "--no-ext-diff", "--no-textconv", "--unified=0", diffBase, head, "--"]);
     const ranges = hunkRanges(diff, paths);
     change.hunks = [...ranges].flatMap(([path, hunks]) => hunks.map((range) => ({ path, ...range })));
     hunkCount = change.hunks.length;
-    symbolCount = await addSymbols(cwd, head, change, oracle);
+    const symbols = await addSymbols(cwd, head, change, oracle);
+    symbolCount = symbols.count;
+    cloneFunctions = symbols.cloneFunctions;
   }
   const metrics = {
     commits,
@@ -174,7 +196,7 @@ export async function diffReplay(
     hunk_count: hunkCount,
     symbol_count: symbolCount,
   };
-  return { metrics, change };
+  return { metrics, change, cloneFunctions };
 }
 
 export function architectureReplay(cwd: string, pull: PullEvidence, oracle: AstOraclePort) {

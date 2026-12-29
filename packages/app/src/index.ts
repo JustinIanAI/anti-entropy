@@ -21,6 +21,7 @@ export * from "./preflight-contracts.js";
 export * from "./preflight-service.js";
 export * from "./queue-sources.js";
 export * from "./queue-evidence.js";
+export * from "./clone-candidates.js";
 export * from "./queue-sequence.js";
 export * from "./self-test.js";
 export * from "./verification-cache-key.js";
