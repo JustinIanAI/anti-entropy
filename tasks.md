@@ -8,9 +8,9 @@
 - [x] T02 提取可执行 Schema 并完成契约澄清
   - 验证：31/31 测试通过；04 全部 JSON/YAML 样例、负例、可空 OID、引用协议、DAG 与 10KB 总包约束通过；schema:check/typecheck/build 通过
   - 状态：✅
-- [ ] T03 CLI 外壳、确定性序列化与规则注册表
-  - 验证：Exit 0 / strict、24 条规则、确定性、rule demote 隔离
-  - 状态：⏳
+- [x] T03 CLI 外壳、确定性序列化与规则注册表
+  - 验证：37/37 测试通过；用法错误退出 2、业务输入错误默认 0/strict 1；24 条规则、稳定序列化、异常隔离与 common-dir demote 通过
+  - 状态：✅
 - [ ] T04 不可变三元组快照与 Base-Trusted 配置
   - 验证：Q1 五类输入负例、双暂存区、重命名、策略基线
   - 状态：⏳
