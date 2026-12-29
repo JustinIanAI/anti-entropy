@@ -22,6 +22,10 @@ function latest(left: string | undefined, right: string): string {
   return left && compareAsOf(left, right) >= 0 ? left : right;
 }
 
+function unorderedPairKey(left: string, right: string): string {
+  return left < right ? `${left}\0${right}` : `${right}\0${left}`;
+}
+
 export class PreflightService {
   private readonly now: () => string;
 
@@ -134,8 +138,21 @@ export class PreflightService {
     if (!queue) return foundations;
     const changes = new Map(queue.changes.map((change) => [change.id, change]));
     const readiness = new Map((queue.readiness ?? []).map((item) => [item.id, item]));
+    const relevance = new Map<string, boolean>();
+    const relevant = (id: string): boolean => {
+      const cached = relevance.get(id);
+      if (cached !== undefined) return cached;
+      const value = changeRelevant(changes.get(id)!, query);
+      relevance.set(id, value);
+      return value;
+    };
+    const relationships = new Map<string, NonNullable<QueueView["relationships"]>[number]>();
+    for (const relationship of queue.relationships ?? []) {
+      const key = unorderedPairKey(relationship.from, relationship.to);
+      if (!relationships.has(key)) relationships.set(key, relationship);
+    }
     for (const change of [...queue.changes].sort((left, right) => left.id.localeCompare(right.id))) {
-      if (change.role !== "foundation" || !changeRelevant(change, query)) continue;
+      if (change.role !== "foundation" || !relevant(change.id)) continue;
       foundations.add(change.id);
       const state = readiness.get(change.id);
       const blocked = change.health === "blocked" || state?.status === "blocked";
@@ -158,9 +175,9 @@ export class PreflightService {
     const pairs = new Map<string, { from: string; to: string; refs: Set<string> }>();
     for (const edge of queue.edges) {
       if (edge.kind !== "topic_overlap" && edge.kind !== "co_touch") continue;
-      const from = [edge.from, edge.to].sort()[0]!;
-      const to = [edge.from, edge.to].sort()[1]!;
-      if (query.hasQuery && !changeRelevant(changes.get(from)!, query) && !changeRelevant(changes.get(to)!, query)) continue;
+      const from = edge.from < edge.to ? edge.from : edge.to;
+      const to = edge.from < edge.to ? edge.to : edge.from;
+      if (query.hasQuery && !relevant(from) && !relevant(to)) continue;
       if (changes.get(from)?.role === "foundation" || changes.get(to)?.role === "foundation") continue;
       const key = `${from}\0${to}`;
       const pair = pairs.get(key) ?? { from, to, refs: new Set<string>() };
@@ -168,8 +185,7 @@ export class PreflightService {
       pairs.set(key, pair);
     }
     for (const pair of [...pairs.values()].sort((left, right) => left.from.localeCompare(right.from) || left.to.localeCompare(right.to))) {
-      const relationship = (queue.relationships ?? []).find((item) =>
-        [item.from, item.to].sort().join("\0") === `${pair.from}\0${pair.to}`);
+      const relationship = relationships.get(`${pair.from}\0${pair.to}`);
       if (relationship) pair.refs.add(`relationship:${relationship.relationship}:${relationship.conflict}`);
       const anchors = queue.preserve.filter((anchor) => anchor.startsWith(`${pair.from}/`) || anchor.startsWith(`${pair.to}/`));
       const pairChanges = [changes.get(pair.from), changes.get(pair.to)];
