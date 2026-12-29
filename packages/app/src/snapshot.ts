@@ -53,6 +53,7 @@ function makeSnapshot(
     target_content_oid: values.targetOid,
     target_kind: values.targetKind,
     repository,
+    ...(request.prNumber === undefined ? {} : { pr_number: request.prNumber }),
   };
   const snapshotId = createHash("sha256")
     .update(stableStringify(identity))
@@ -65,6 +66,7 @@ function makeSnapshot(
     diff_base_oid: values.diffBaseOid,
     target_kind: values.targetKind,
     target_content_oid: values.targetOid,
+    ...(request.prNumber === undefined ? {} : { pr_number: request.prNumber }),
     ...(goal ? { pr_goal_anchor: goal } : {}),
     captured_at: request.capturedAt ?? new Date().toISOString(),
   };

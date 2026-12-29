@@ -50,13 +50,36 @@ function json(stdout: string): any {
   return JSON.parse(stdout);
 }
 
-async function mockPull(options: { head: string; base: string; heads?: string[] }) {
+async function mockPull(options: { head: string; base: string; heads?: string[]; queueStatus?: number }) {
   const requests: Array<{ method: string; url: string; authorization?: string }> = [];
   const heads = options.heads ?? [options.head];
+  let pullReads = 0;
   const server = createServer((request, response) => {
-    requests.push({ method: request.method ?? "", url: request.url ?? "", authorization: request.headers.authorization });
-    const index = Math.min(requests.length - 1, heads.length - 1);
+    const url = request.url ?? "";
+    requests.push({ method: request.method ?? "", url, authorization: request.headers.authorization });
     response.setHeader("content-type", "application/json");
+    if (url.startsWith("/repos/acme/widgets/pulls?state=open")) {
+      if (options.queueStatus) {
+        response.statusCode = options.queueStatus;
+        response.end(JSON.stringify({ message: "queue unavailable" }));
+        return;
+      }
+      response.end(JSON.stringify([
+        {
+          number: 123,
+          head: { sha: heads[0], ref: "feature/immutable" },
+          base: { sha: options.base, ref: "main" },
+        },
+        {
+          number: 124,
+          head: { sha: options.base, ref: "feature/other" },
+          base: { sha: options.base, ref: "main" },
+        },
+      ]));
+      return;
+    }
+    const index = Math.min(pullReads, heads.length - 1);
+    pullReads += 1;
     response.end(JSON.stringify({
       number: 123,
       state: "open",
@@ -98,14 +121,48 @@ describe("T16 review-lens immutable GitHub head", () => {
       target_content_oid: head,
       diff_base_oid: base,
       target_kind: "remote_pr_head",
+      pr_number: 123,
+    });
+    expect(output.report.data_completeness.open_pr_queue).toBe("full");
+    expect(output.report.data_completeness.not_measured).not.toContain(
+      "open_pr_queue:not_collected_for_single_pr_review",
+    );
+    expect(output.queue).toMatchObject({ coverage: "full" });
+    expect(output.queue.changes).toHaveLength(2);
+    expect(output.queue_comparison).toMatchObject({
+      pr_number: 123,
+      change_id: "gh:pr:123",
+      readiness: { id: "gh:pr:123", status: expect.any(String) },
     });
     expect(output.review_comment.markdown).toContain("旁路架构演进建议，不阻塞合入");
-    expect(mock.requests.length).toBeGreaterThanOrEqual(1);
+    expect(mock.requests.length).toBeGreaterThanOrEqual(3);
     expect(mock.requests.every((request) => request.method === "GET")).toBe(true);
-    expect(mock.requests.every((request) => request.url === "/repos/acme/widgets/pulls/123")).toBe(true);
+    expect(mock.requests.some((request) => request.url.startsWith("/repos/acme/widgets/pulls?state=open"))).toBe(true);
+    expect(mock.requests.filter((request) => request.url === "/repos/acme/widgets/pulls/123")).toHaveLength(2);
     expect(mock.requests[0]?.authorization).toBe("Bearer synthetic-token");
     expect(git(repo.cwd, ["rev-parse", "HEAD"])).toBe(head);
     expect(git(repo.cwd, ["status", "--porcelain"])).toBe("");
+  }, 30000);
+
+  it("degrades only queue completeness when Open PR collection fails", async () => {
+    const repo = sandbox();
+    const base = repo.head();
+    repo.write("src/state.ts", "export function safeState(value: string) {\n  return value.trim();\n}\n");
+    const head = repo.commitAll("feature");
+    const mock = await mockPull({ head, base, queueStatus: 503 });
+
+    const result = await run([
+      "review-lens", "--pr", "123", "--repo", "acme/widgets", "--github-api", mock.api,
+      "--cwd", repo.cwd, "--format", "json",
+    ], repo.cwd);
+
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+    const output = json(result.stdout);
+    expect(output.queue).toMatchObject({ coverage: "partial" });
+    expect(output.queue.changes).toHaveLength(1);
+    expect(output.queue_comparison.change_id).toBe("gh:pr:123");
+    expect(output.report.data_completeness.open_pr_queue).toBe("partial");
+    expect(output.report.data_completeness.not_measured).toContain("open_pr_queue:open_pr_queue");
   }, 30000);
 
   it("returns input_error instead of analyzing local HEAD when the PR object is absent", async () => {

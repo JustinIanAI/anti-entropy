@@ -49,6 +49,23 @@ describe("stable immutable snapshots", () => {
     if (otherRepository.ok) expect(otherRepository.snapshot.snapshot_id).not.toBe(first.snapshot.snapshot_id);
   });
 
+  it("persists a trusted PR number in remote snapshot identity", () => {
+    const sandbox = new GitSandbox();
+    const base = {
+      ...request(sandbox),
+      targetKind: "remote_pr_head" as const,
+      remotePrHeadOid: sandbox.head(),
+    };
+    const unbound = inspectSnapshot(base);
+    const bound = inspectSnapshot({ ...base, prNumber: 123 });
+
+    expect(unbound.ok).toBe(true);
+    expect(bound.ok).toBe(true);
+    if (!unbound.ok || !bound.ok) return;
+    expect(bound.snapshot.pr_number).toBe(123);
+    expect(bound.snapshot.snapshot_id).not.toBe(unbound.snapshot.snapshot_id);
+  });
+
   it("derives repository identity from common origin URL forms", () => {
     const sandbox = new GitSandbox();
     for (const [index, origin] of ["git@github.com:acme/widgets.git", "https://github.com/acme/widgets.git"].entries()) {

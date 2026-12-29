@@ -28,6 +28,7 @@ export interface SnapshotBinding {
   diff_base_oid: string | null;
   target_kind: "remote_pr_head" | "commit" | "staged" | "worktree" | "integration_tree" | "intent_only";
   target_content_oid: string | null;
+  pr_number?: number;
   pr_goal_anchor?: string;
   captured_at: string;
 }

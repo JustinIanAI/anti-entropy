@@ -64,12 +64,22 @@ function verdict(citations: Array<Record<string, unknown>>) {
 
 async function verify(
   citations: Array<Record<string, unknown>>,
-  options: { reader?: CitationGitReader; verdict?: Record<string, unknown> } = {},
+  options: {
+    reader?: CitationGitReader;
+    verdict?: Record<string, unknown>;
+    expectedPrNumber?: number | null;
+    snapshotPrNumber?: number;
+  } = {},
 ) {
   return verifyCitations({
     verdict: options.verdict ?? verdict(citations),
-    snapshot: snapshot(),
-    expectedPrNumber: 123,
+    snapshot: {
+      ...snapshot(),
+      ...(options.snapshotPrNumber === undefined ? {} : { pr_number: options.snapshotPrNumber }),
+    },
+    ...(options.expectedPrNumber === null
+      ? {}
+      : { expectedPrNumber: options.expectedPrNumber ?? 123 }),
     reader: options.reader ?? fakeReader({ [TARGET]: { "src/state.ts": TS_SOURCE, "src/owner.py": PY_SOURCE, "src/gateway.js": JS_SOURCE } }),
     oracle,
   });
@@ -145,6 +155,22 @@ describe("physical citation verification", () => {
     const negativeAnchors = result.citations.slice(1);
     const intercepted = negativeAnchors.filter((item) => !item.valid).length;
     expect(intercepted / negativeAnchors.length).toBe(1);
+  });
+
+  it("does not trust PR numbers asserted by the verdict without an external binding", async () => {
+    const result = await verify([citation()], { expectedPrNumber: null });
+
+    expect(result.all_valid).toBe(false);
+    expect(result.citations[0]).toMatchObject({ valid: false, reason: "pr_number_unverified" });
+  });
+
+  it("accepts the PR number persisted in the immutable snapshot and rejects conflicting explicit expectations", async () => {
+    const bound = await verify([citation()], { expectedPrNumber: null, snapshotPrNumber: 123 });
+    expect(bound.citations[0]?.valid).toBe(true);
+    expect(bound.citations[0]?.resolved_anchor?.pr_number).toBe(123);
+
+    const conflict = await verify([citation()], { snapshotPrNumber: 123, expectedPrNumber: 456 });
+    expect(conflict.citations[0]).toMatchObject({ valid: false, reason: "pr_number_mismatch" });
   });
 
   it("marks unsupported languages and malformed ranges insufficient instead of guessing valid", async () => {

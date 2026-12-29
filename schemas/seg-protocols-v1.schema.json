@@ -89,6 +89,10 @@
         "target_content_oid": {
           "$ref": "#/$defs/nullableOid"
         },
+        "pr_number": {
+          "type": "integer",
+          "minimum": 1
+        },
         "pr_goal_anchor": {
           "$ref": "#/$defs/nonEmptyString"
         },

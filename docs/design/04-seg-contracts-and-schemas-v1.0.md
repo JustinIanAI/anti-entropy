@@ -232,6 +232,7 @@ module_ratchet:
         "diff_base_oid": { "$ref": "#/$defs/nullableOid" },
         "target_kind": { "enum": ["remote_pr_head", "commit", "staged", "worktree", "integration_tree", "intent_only"] },
         "target_content_oid": { "$ref": "#/$defs/nullableOid" },
+        "pr_number": { "type": "integer", "minimum": 1 },
         "pr_goal_anchor": { "$ref": "#/$defs/nonEmptyString" },
         "captured_at": { "type": "string", "format": "date-time" }
       }
@@ -883,6 +884,7 @@ module_ratchet:
     "diff_base_oid": "9988776655443322110099887766554433221100",
     "target_kind": "remote_pr_head",
     "target_content_oid": "f6e5d4c3b2a1f6e5d4c3b2a1f6e5d4c3b2a1f6e5",
+    "pr_number": 123,
     "pr_goal_anchor": "加固业务模块状态文件读取防符号链接穿透",
     "captured_at": "2026-12-29T02:00:00Z"
   },

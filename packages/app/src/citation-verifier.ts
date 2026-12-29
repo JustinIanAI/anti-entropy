@@ -135,10 +135,18 @@ export async function verifyCitations(request: VerifyCitationsRequest): Promise<
       fail("repository_mismatch");
       continue;
     }
-    const expectedPr = request.expectedPrNumber ?? verdict.pr_number;
-    if ((expectedPr && verdict.pr_number && verdict.pr_number !== expectedPr)
+    const expectedPr = snapshot.pr_number ?? request.expectedPrNumber;
+    const conflictingBindings = snapshot.pr_number !== undefined
+      && request.expectedPrNumber !== undefined
+      && snapshot.pr_number !== request.expectedPrNumber;
+    if (conflictingBindings
+      || (expectedPr && verdict.pr_number && verdict.pr_number !== expectedPr)
       || (expectedPr && citation.pr_number && citation.pr_number !== expectedPr)) {
       fail("pr_number_mismatch");
+      continue;
+    }
+    if (!expectedPr && (verdict.pr_number !== undefined || citation.pr_number !== undefined)) {
+      fail("pr_number_unverified");
       continue;
     }
     if (citation.snapshot_id && citation.snapshot_id !== snapshot.snapshot_id
