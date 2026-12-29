@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { createTreeSitterAstOracle } from "@seg/infra";
+import {
+  architectureReplay, diffReplay, evidence, hasCommit, queueReplay,
+  repositoryPath, writeSummary,
+} from "./real-pr-replay-support.js";
+
+process.env.GIT_OPTIONAL_LOCKS = "0";
+process.env.GIT_TERMINAL_PROMPT = "0";
+
+const enabled = process.env.SEG_RUN_REAL_REPO_TESTS === "1";
+const root = process.env.SEG_REFERENCE_REPOS_ROOT;
+const summaryPath = process.env.SEG_REAL_REPLAY_SUMMARY;
+
+describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
+  it("reports each PR independently and never substitutes a local worktree", async () => {
+    if (!root) throw new Error("SEG_REFERENCE_REPOS_ROOT is required when real replay is enabled");
+    const oracle = createTreeSitterAstOracle();
+    const startedAt = new Date().toISOString();
+    const results: Array<Record<string, unknown>> = [];
+    const failures: string[] = [];
+    const queueChanges = [];
+    const queuePulls = new Set([12359, 12462, 12343]);
+
+    for (const repository of evidence.repositories) {
+      const cwd = repositoryPath(repository.id, root);
+      for (const pull of repository.pull_requests) {
+        const key = `${repository.id}#${pull.number}`;
+        const result: Record<string, unknown> = { repository: repository.id, pr: pull.number };
+        try {
+          if (!pull.base_oid || !hasCommit(cwd, pull.head_oid) || !hasCommit(cwd, pull.base_oid)) {
+            result.status = "UNAVAILABLE";
+            result.reason = "fixed_head_or_base_object_missing";
+            if (![124, 136].includes(pull.number)) failures.push(`${key}:unavailable`);
+          } else if (pull.number === 62 || pull.number === 131 || pull.number === 83) {
+            const metrics = architectureReplay(cwd, pull, oracle);
+            Object.assign(result, metrics);
+            result.status = "PASS";
+            if (pull.number !== 83 && (metrics.tree_files === 0
+              || (metrics.declared_bin > 0 && metrics.declared_bin_missing > 0))) {
+              failures.push(`${key}:entrypoint_enumeration`);
+            }
+          } else {
+            const replay = await diffReplay(cwd, pull, oracle, queuePulls.has(pull.number));
+            Object.assign(result, replay.metrics);
+            result.status = "PASS";
+            if (queuePulls.has(pull.number)) queueChanges.push(replay.change);
+            if (pull.number === 56 && (!replay.metrics.drift || replay.metrics.commits !== 31)) {
+              failures.push(`${key}:expected_severe_scope_drift`);
+            }
+            if (pull.number === 11639 && (replay.metrics.files as number) === 0) {
+              failures.push(`${key}:empty_diff`);
+            }
+          }
+        } catch (error) {
+          result.status = "FAIL";
+          result.error_name = error instanceof Error ? error.name : "unknown";
+          const code = (error as { code?: unknown } | null)?.code;
+          if (typeof code === "string") result.error_code = code;
+          failures.push(key);
+        }
+        results.push(result);
+      }
+    }
+
+    let queue: Record<string, unknown> | undefined;
+    try {
+      expect(queueChanges).toHaveLength(3);
+      queue = queueReplay(queueChanges);
+      if (!queue.deterministic || !queue.sequence_deterministic || !queue.direct_edge_present) {
+        failures.push("loopx:queue-determinism-or-direct-edge");
+      }
+    } catch {
+      failures.push("loopx:queue");
+    }
+    const summary = {
+      schema_version: "seg_real_pr_replay_summary_v1",
+      acquired_at: evidence.acquired_at,
+      started_at: startedAt,
+      finished_at: new Date().toISOString(),
+      mode: "opt-in-readonly-fixed-oids",
+      ground_truth: "not_inferred_from_review_counts",
+      direct_edge: "synthetic_topology_only_not_a_real_pr_dependency_claim",
+      queue,
+      results,
+      failures,
+    };
+    writeSummary(summaryPath, summary);
+    expect(failures, JSON.stringify(failures)).toEqual([]);
+    for (const number of [124, 136]) {
+      expect(results.find((item) => item.pr === number)).toMatchObject({ status: "UNAVAILABLE" });
+    }
+  }, 600000);
+});

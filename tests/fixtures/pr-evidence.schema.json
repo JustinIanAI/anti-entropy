@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seg.local/schemas/pr-evidence-v1.schema.json",
+  "title": "SEG minimal PR metadata evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "acquired_at", "repositories"],
+  "properties": {
+    "schema_version": { "const": "seg_pr_evidence_v1" },
+    "acquired_at": { "type": "string", "format": "date-time" },
+    "repositories": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "repository", "pull_requests"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "repository": { "type": "string", "pattern": "^[^/\\s]+/[^/\\s]+$" },
+          "pull_requests": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/pullRequest" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "oid": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "nullableOid": {
+      "anyOf": [{ "$ref": "#/$defs/oid" }, { "type": "null" }]
+    },
+    "nullableCount": { "type": ["integer", "null"], "minimum": 0 },
+    "nullableTimestamp": { "type": ["string", "null"], "format": "date-time" },
+    "pullRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "number", "head_oid", "base_oid", "merge_oid", "merged_at",
+        "commits", "additions", "deletions", "changed_files",
+        "review_count", "review_last_state", "review_last_at", "local_availability"
+      ],
+      "properties": {
+        "number": { "type": "integer", "minimum": 1 },
+        "head_oid": { "$ref": "#/$defs/oid" },
+        "base_oid": { "$ref": "#/$defs/nullableOid" },
+        "merge_oid": { "$ref": "#/$defs/nullableOid" },
+        "merged_at": { "$ref": "#/$defs/nullableTimestamp" },
+        "commits": { "$ref": "#/$defs/nullableCount" },
+        "additions": { "$ref": "#/$defs/nullableCount" },
+        "deletions": { "$ref": "#/$defs/nullableCount" },
+        "changed_files": { "$ref": "#/$defs/nullableCount" },
+        "review_count": { "$ref": "#/$defs/nullableCount" },
+        "review_last_state": { "type": ["string", "null"], "enum": ["COMMENTED", "APPROVED", "CHANGES_REQUESTED", "DISMISSED", null] },
+        "review_last_at": { "$ref": "#/$defs/nullableTimestamp" },
+        "local_availability": { "enum": ["present", "missing", "unknown"] }
+      }
+    }
+  }
+}

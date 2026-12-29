@@ -57,8 +57,8 @@
   - 验证：285/285 通过（#235 默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；PR head 缺失/本地新 head/分析中漂移均 fail-closed，11/11 合成幻觉锚点拦截，blob/revision/snapshot/PR/符号/行号反查、base-only 显式校验、最多 3 根因 Markdown 与完整 JSON 保留；mock 请求仅 GET，真实 GitHub 写回审计待 T17
   - 状态：✅
 - [ ] T17 M1 本地固定 revision、真实 PR 补采与 Shadow 验收
-  - 验证：固定 OID 回放与可获得的真实 PR 证据；Shadow/盲评按外部授权
-  - 状态：⏳
+  - 验证：默认 288/288 通过、5 个真实回放默认 skip；显式固定 OID 回放 5/5 通过（#11639/#56 drift、#12359/#12462/#12343 队列、#83/#62/#131 入口分母，#124/#136 UNAVAILABLE），50 合成 changes 聚类 P95 2.284ms；仅最小 OID/计数/时间戳入库
+  - 状态：⏸ 离线项完成；真实 Shadow/维护者盲评、loopx-workflow 实际联调、#124/#136 固定对象与真实 50 PR 证据外部阻塞，未按完成勾选
 - [ ] T18 Level-B 精确引用与跨运行时词表对称
   - 验证：解构/别名/重导出/Python/闭集枚举、残留引用与 insufficient
   - 状态：⏳

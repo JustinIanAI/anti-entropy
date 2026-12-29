@@ -1,0 +1,168 @@
+{
+  "schema_version": "seg_pr_evidence_v1",
+  "acquired_at": "2026-12-29T09:14:33Z",
+  "repositories": [
+    {
+      "id": "loopx",
+      "repository": "loopx-project/loopx",
+      "pull_requests": [
+        {
+          "number": 11639,
+          "head_oid": "82221e3e165ef9a930e4e0282c469b6c44ddd6e3",
+          "base_oid": "8e65a456b978be4faa844dcceeeba34f55959c70",
+          "merge_oid": "e64dbd33661a7bb848d9446ad6d5579a2ca83378",
+          "merged_at": "2026-12-20T10:29:39Z",
+          "commits": 10,
+          "additions": 9618,
+          "deletions": 5805,
+          "changed_files": 101,
+          "review_count": null,
+          "review_last_state": null,
+          "review_last_at": null,
+          "local_availability": "present"
+        },
+        {
+          "number": 12359,
+          "head_oid": "81bc7f92afef008a2e8bd5887852b424727ddd9c",
+          "base_oid": "05642e5d0af36d4a16b7b51ff781f7bc21146593",
+          "merge_oid": null,
+          "merged_at": null,
+          "commits": 1,
+          "additions": 1169,
+          "deletions": 85,
+          "changed_files": 8,
+          "review_count": 1,
+          "review_last_state": "COMMENTED",
+          "review_last_at": "2026-12-26T05:43:30Z",
+          "local_availability": "present"
+        },
+        {
+          "number": 12462,
+          "head_oid": "76f84f2892ed186fd5f14c8af86edc3e4a7c52e2",
+          "base_oid": "79324d2d374274bd635753489d094fb6f198e2e1",
+          "merge_oid": null,
+          "merged_at": null,
+          "commits": 2,
+          "additions": 438,
+          "deletions": 30,
+          "changed_files": 4,
+          "review_count": 3,
+          "review_last_state": "COMMENTED",
+          "review_last_at": "2026-12-26T09:15:44Z",
+          "local_availability": "present"
+        },
+        {
+          "number": 12343,
+          "head_oid": "9765b09c82bd003a4505813d7cb95ccf83009027",
+          "base_oid": "02c7a624dd72626433d3c48684816815a1b7af1c",
+          "merge_oid": null,
+          "merged_at": null,
+          "commits": 4,
+          "additions": 884,
+          "deletions": 85,
+          "changed_files": 4,
+          "review_count": 2,
+          "review_last_state": "COMMENTED",
+          "review_last_at": "2026-12-26T09:07:17Z",
+          "local_availability": "present"
+        },
+        {
+          "number": 83,
+          "head_oid": "ee994399116f0fa539bce4f4e589c8fbbbaa64b6",
+          "base_oid": "abfa04f23d50475afb81ab567e155ffddaad1263",
+          "merge_oid": null,
+          "merged_at": null,
+          "commits": null,
+          "additions": null,
+          "deletions": null,
+          "changed_files": null,
+          "review_count": null,
+          "review_last_state": null,
+          "review_last_at": null,
+          "local_availability": "present"
+        },
+        {
+          "number": 124,
+          "head_oid": "e8a9d026910825cd1e403e65f9b3c38d33923a6b",
+          "base_oid": null,
+          "merge_oid": null,
+          "merged_at": null,
+          "commits": null,
+          "additions": null,
+          "deletions": null,
+          "changed_files": null,
+          "review_count": null,
+          "review_last_state": null,
+          "review_last_at": null,
+          "local_availability": "missing"
+        },
+        {
+          "number": 136,
+          "head_oid": "ba396f509f40fb265089665c38b8017db42d3ab0",
+          "base_oid": null,
+          "merge_oid": null,
+          "merged_at": null,
+          "commits": null,
+          "additions": null,
+          "deletions": null,
+          "changed_files": null,
+          "review_count": null,
+          "review_last_state": null,
+          "review_last_at": null,
+          "local_availability": "missing"
+        }
+      ]
+    },
+    {
+      "id": "agent-lark-ui",
+      "repository": "JustinIanAI/agent-lark-ui",
+      "pull_requests": [
+        {
+          "number": 56,
+          "head_oid": "80b0ecd17785780f72b91936a7000e17e81d3cb1",
+          "base_oid": "13db345d5bc1a72def5d0830c3394cc198e02e88",
+          "merge_oid": null,
+          "merged_at": null,
+          "commits": 31,
+          "additions": 11513,
+          "deletions": 2,
+          "changed_files": 7,
+          "review_count": 0,
+          "review_last_state": null,
+          "review_last_at": null,
+          "local_availability": "present"
+        },
+        {
+          "number": 62,
+          "head_oid": "b487b1a12f063acac8b7a4e0a2af255d4900daa4",
+          "base_oid": "dcb52f6272e1afe96006c94c9b455bf6160e91cf",
+          "merge_oid": "79c0a426198019a6691fec683a41f97d663f502d",
+          "merged_at": null,
+          "commits": null,
+          "additions": null,
+          "deletions": null,
+          "changed_files": null,
+          "review_count": null,
+          "review_last_state": null,
+          "review_last_at": null,
+          "local_availability": "present"
+        },
+        {
+          "number": 131,
+          "head_oid": "ce305311c46cf93c8daa15ed6197188d4ec0ac1d",
+          "base_oid": "285de52805b3c03c7f7a3c0b5cbfcb606392b46e",
+          "merge_oid": "4118eecfa6eb74d0df14cf0cd11db46ef9ed2619",
+          "merged_at": null,
+          "commits": null,
+          "additions": null,
+          "deletions": null,
+          "changed_files": null,
+          "review_count": null,
+          "review_last_state": null,
+          "review_last_at": null,
+          "local_availability": "present"
+        }
+      ]
+    }
+  ]
+}
