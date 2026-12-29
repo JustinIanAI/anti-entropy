@@ -43,6 +43,7 @@ function evidence(overrides: Record<string, any> = {}) {
       pr_precision: 0.94,
       fpr: 0,
       negative_pr_count: 59,
+      false_positive_negative_prs: 0,
       fpr_upper_bound: 1 - Math.pow(0.05, 1 / 59),
       hard_negative_failures: 0,
       obligation_overflows: 0,
@@ -87,6 +88,32 @@ describe("rule promotion evidence gates", () => {
       .toBe("obligation_overflows_not_zero");
     expect(decide(evidence({
       metrics: { ...evidence().metrics, negative_pr_count: undefined, fpr_upper_bound: 0.01 },
+    })).reason).toBe("fpr_upper_bound_not_below_0.05");
+  });
+
+  it("recomputes nonzero FPR bounds from event counts instead of trusting supplied upper bounds", () => {
+    const nonzero = {
+      ...evidence().metrics,
+      fpr: 0.01,
+      negative_pr_count: 100,
+      false_positive_negative_prs: 1,
+      fpr_upper_bound: 0.046559811453538935,
+    };
+    expect(decide(evidence({ metrics: nonzero }))).toMatchObject({ eligible: true });
+    expect(decide(evidence({ metrics: { ...nonzero, fpr_upper_bound: 0.01 } })).reason)
+      .toBe("fpr_upper_bound_mismatch");
+    expect(decide(evidence({ metrics: { ...nonzero, false_positive_negative_prs: undefined } })).reason)
+      .toBe("fpr_false_positive_count_required");
+    expect(decide(evidence({ metrics: { ...nonzero, fpr: 0.02 } })).reason)
+      .toBe("fpr_count_mismatch");
+    expect(decide(evidence({
+      metrics: {
+        ...nonzero,
+        fpr: 0.049,
+        negative_pr_count: 1000,
+        false_positive_negative_prs: 49,
+        fpr_upper_bound: 0.06175857882817408,
+      },
     })).reason).toBe("fpr_upper_bound_not_below_0.05");
   });
 

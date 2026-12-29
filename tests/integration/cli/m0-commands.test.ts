@@ -103,6 +103,36 @@ describe("M0 local CLI commands", () => {
     expect(JSON.parse(strict.stdout).analysis_status).toBe("input_error");
   });
 
+  it("keeps rule feedback and promotion input failures nonblocking unless strict self-check is set", () => {
+    const cwd = externalCwd();
+    const missing = join(cwd, "missing-feedback.json");
+    const feedbackArgs = ["rule", "feedback", "--input", missing, "--format", "json"];
+    const feedback = runCli(feedbackArgs, cwd);
+    expect(feedback.status, feedback.stderr).toBe(0);
+    expect(JSON.parse(feedback.stdout)).toMatchObject({ analysis_status: "input_error" });
+    const strictFeedback = runCli([...feedbackArgs, "--strict-self-check"], cwd);
+    expect(strictFeedback.status, strictFeedback.stderr).toBe(1);
+
+    const evidence = writeJson(cwd, "invalid-evidence.json", { schema_version: "unsupported" });
+    const promoteArgs = [
+      "rule", "promote", "--rule", "prose.dead-code-or-spec-reference",
+      "--evidence", evidence, "--format", "json",
+    ];
+    const promote = runCli(promoteArgs, cwd);
+    expect(promote.status, promote.stderr).toBe(0);
+    expect(JSON.parse(promote.stdout)).toMatchObject({ analysis_status: "input_error" });
+    const strictPromote = runCli([...promoteArgs, "--strict-self-check"], cwd);
+    expect(strictPromote.status, strictPromote.stderr).toBe(1);
+  });
+
+  it("returns usage exit 2 for missing rule feedback and promotion arguments", () => {
+    const cwd = externalCwd();
+    expect(runCli(["rule", "feedback", "--format", "json"], cwd).status).toBe(2);
+    expect(runCli(["rule", "promote", "--evidence", "evidence.json"], cwd).status).toBe(2);
+    expect(runCli(["rule", "promote", "--rule", "a.rule"], cwd).status).toBe(2);
+    expect(runCli(["rule", "feedback", "--input", "events.json", "--format", "yaml"], cwd).status).toBe(2);
+  });
+
   it("distinguishes unavailable remote queue from an explicit empty local queue", () => {
     const cwd = externalCwd();
     const unavailable = runCli(["queue", "inspect", "--as-of", "2026-12-29T00:00:00Z"], cwd);

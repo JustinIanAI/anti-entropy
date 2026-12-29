@@ -1,4 +1,6 @@
-import { spawnSync } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
+import { execFile, spawnSync } from "node:child_process";
+import { promisify } from "node:util";
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -9,30 +11,21 @@ import { expectValidEvaluationReport } from "./report-contract.js";
 
 const cli = resolve(projectRoot, "packages/surfaces/src/cli/seg.ts");
 const tsxCli = resolve(projectRoot, "node_modules/tsx/dist/cli.mjs");
+const execFileAsync = promisify(execFile);
 
 afterEach(cleanupSandboxes);
 
-function runCheck(cwd: string, base: string, strict = false) {
-  const result = spawnSync(process.execPath, [
-    tsxCli,
-    "--conditions",
-    "development",
-    cli,
-    "check",
-    "--format",
-    "json",
-    "--repository",
-    "acme/widgets",
-    "--captured-at",
-    "2026-12-29T02:00:00Z",
-    "--config-base",
-    base,
-    "--base-oid",
-    base,
-    "--target",
-    "head",
+function checkArgs(base: string, strict = false): string[] {
+  return [
+    tsxCli, "--conditions", "development", cli, "check", "--format", "json",
+    "--repository", "acme/widgets", "--captured-at", "2026-12-29T02:00:00Z",
+    "--config-base", base, "--base-oid", base, "--target", "head",
     ...(strict ? ["--strict-self-check"] : []),
-  ], { cwd, encoding: "utf8" });
+  ];
+}
+
+function runCheck(cwd: string, base: string, strict = false) {
+  const result = spawnSync(process.execPath, checkArgs(base, strict), { cwd, encoding: "utf8" });
   expect(result.error).toBeUndefined();
   return result;
 }
@@ -48,6 +41,19 @@ layers:
     may_depend_on: []
 formal_invariants: {}
 `);
+}
+
+function readCachedReport(cacheFile: string): Record<string, any> {
+  const db = new DatabaseSync(cacheFile, { readOnly: true });
+  try {
+    expect(db.prepare("PRAGMA journal_mode").get()).toMatchObject({ journal_mode: "wal" });
+    const row = db.prepare("SELECT value_json FROM verification_cache LIMIT 1").get() as {
+      value_json: string;
+    };
+    return JSON.parse(row.value_json) as Record<string, any>;
+  } finally {
+    db.close();
+  }
 }
 
 describe("seg check VerifyTree report and rebuildable cache", () => {
@@ -69,8 +75,8 @@ describe("seg check VerifyTree report and rebuildable cache", () => {
 
     const commonDir = resolve(sandbox.cwd, git(sandbox.cwd, ["rev-parse", "--git-common-dir"]));
     const cacheFile = verificationCachePath(sandbox.cwd);
-    expect(cacheFile.startsWith(join(commonDir, "seg"))).toBe(true);
-    expect(() => JSON.parse(readFileSync(cacheFile, "utf8"))).not.toThrow();
+    expect(cacheFile).toBe(join(commonDir, "seg", "seg.db"));
+    expect(readCachedReport(cacheFile).schema_version).toBe("seg_evaluation_report_v1");
     expect(git(sandbox.cwd, ["status", "--porcelain"])).toBe("");
 
     const warm = runCheck(sandbox.cwd, base);
@@ -105,9 +111,34 @@ describe("seg check VerifyTree report and rebuildable cache", () => {
     const rebuilt = runCheck(sandbox.cwd, base);
     expect(rebuilt.status, rebuilt.stderr).toBe(0);
     expectValidEvaluationReport(JSON.parse(rebuilt.stdout));
-    expect(() => JSON.parse(readFileSync(cacheFile, "utf8"))).not.toThrow();
+    expect(readCachedReport(cacheFile).schema_version).toBe("seg_evaluation_report_v1");
     expect(git(sandbox.cwd, ["status", "--porcelain"])).toBe("");
   });
+
+  it("allows concurrent cold checks to rebuild one SQLite WAL cache row", async () => {
+    const sandbox = new GitSandbox();
+    writeArchitecture(sandbox);
+    const base = sandbox.commitAll("architecture");
+    sandbox.write("src/concurrent.ts", "export const concurrent = true;\n");
+    sandbox.commitAll("concurrent");
+
+    const outputs = await Promise.all([0, 1].map(async () => {
+      const result = await execFileAsync(process.execPath, checkArgs(base), {
+        cwd: sandbox.cwd, encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
+      });
+      return expectValidEvaluationReport(JSON.parse(result.stdout));
+    }));
+    for (const report of outputs) {
+      expect(report.data_completeness.not_measured.join("\n")).not.toContain("cache_write_error");
+    }
+    const db = new DatabaseSync(verificationCachePath(sandbox.cwd), { readOnly: true });
+    try {
+      const row = db.prepare("SELECT count(*) AS count FROM verification_cache").get() as { count: number };
+      expect(row.count).toBe(1);
+    } finally {
+      db.close();
+    }
+  }, 60_000);
 
   it("does not follow a symlinked cache file and records the cache as unmeasured", () => {
     const sandbox = new GitSandbox();

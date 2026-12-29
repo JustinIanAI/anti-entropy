@@ -25,6 +25,7 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
       12345, 12346, 12347, 12348, 12349, 12350, 12352, 12353, 12354, 12355,
       12356, 12358, 12360, 12361, 12461, 12465, 12467, 12471, 12472, 12475,
     ]);
+    const apiCountPinned = new Set([...cloneCohort, 11602]);
 
     for (const repository of evidence.repositories) {
       const cwd = repositoryPath(repository.id, root);
@@ -57,7 +58,7 @@ describe.skipIf(!enabled)("opt-in fixed-revision real PR replay", () => {
             if (pull.number === 11639 && (replay.metrics.files as number) === 0) {
               failures.push(`${key}:empty_diff`);
             }
-            if (cloneCohort.has(pull.number) && (replay.metrics.api_file_delta !== 0
+            if (apiCountPinned.has(pull.number) && (replay.metrics.api_file_delta !== 0
               || replay.metrics.api_addition_delta !== 0 || replay.metrics.api_deletion_delta !== 0)) {
               failures.push(`${key}:api_diff_count_mismatch`);
             }

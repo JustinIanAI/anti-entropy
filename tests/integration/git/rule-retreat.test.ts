@@ -160,7 +160,13 @@ describe("rule override retreat in a real git common dir", () => {
       "rule", "feedback", "--input", input, "--report", reportPath,
       "--as-of", "2026-12-29T00:00:00Z", "--format", "json",
     ]);
-    expect(result.status).toBe(1);
+    expect(result.status, result.stderr).toBe(0);
     expect(result.stdout + result.stderr).toContain("dangling_root_cause");
+    const strict = seg(sandbox.cwd, [
+      "rule", "feedback", "--input", input, "--report", reportPath,
+      "--as-of", "2026-12-29T00:00:00Z", "--format", "json", "--strict-self-check",
+    ]);
+    expect(strict.status).toBe(1);
+    expect(strict.stdout + strict.stderr).toContain("dangling_root_cause");
   });
 });

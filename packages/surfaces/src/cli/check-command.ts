@@ -11,21 +11,11 @@ function targetKind(value: string | undefined, hasPr: boolean): SnapshotRequest[
   throw new UsageError(`unsupported --target: ${requested}`);
 }
 
-export async function runCheckCommand(
-  command: "check" | "preflight",
-  parsed: ParsedCli,
-): Promise<number> {
+export async function runCheckCommand(parsed: ParsedCli): Promise<number> {
   const values = parsed.values;
   const cwd = values.cwd ?? process.cwd();
-  const hasSnapshotAnchor = Boolean(
-    values["base-oid"] || values.base || values["target-oid"] || values.pr || values["remote-pr-head"],
-  );
-  if (command === "preflight" && !hasSnapshotAnchor && !values.target) {
-    const { runPreflightCommand } = await import("./preflight-command.js");
-    return runPreflightCommand(parsed);
-  }
 
-  const { analyzeDiff, inspectSnapshot, verifySnapshot } = await import("@seg/app");
+  const { inspectSnapshot, verifySnapshot } = await import("@seg/app");
   const result = inspectSnapshot({
     cwd,
     repository: values.repository ?? values.repo,
@@ -41,26 +31,6 @@ export async function runCheckCommand(
     goal: values.goal,
     intent: values.intent,
   });
-  if (result.ok && command === "preflight") {
-    if (!result.snapshot.diff_base_oid || !result.snapshot.target_content_oid) {
-      throw new Error("valid snapshot is missing immutable diff OIDs");
-    }
-    const analysis = analyzeDiff({
-      cwd,
-      diffBaseOid: result.snapshot.diff_base_oid,
-      targetOid: result.snapshot.target_content_oid,
-      config: result.config,
-    });
-    process.stdout.write(`${stableStringify({
-      schema_version: "seg_snapshot_result_v1",
-      analysis_status: "snapshot_ready",
-      snapshot: result.snapshot,
-      config: result.config,
-      diff_buckets: analysis.diff_buckets,
-      findings: analysis.findings,
-    })}\n`);
-    return 0;
-  }
   if (result.ok) {
     const receipt = values["native-receipt"] ? (await import("@seg/infra")).probeNativeReceipt({
       cwd,

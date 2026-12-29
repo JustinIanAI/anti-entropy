@@ -3,7 +3,8 @@ import { parseArgs } from "node:util";
 export const USAGE = `seg <command> [options]
 
 Commands:
-  check | preflight [--intent <text>] [--paths <a,b>] [--queue <queue.json>] [--as-of <RFC3339>] [--level-b|--lang-level-b]
+  check [--target worktree|staged|head] [--base-oid <oid>] [--target-oid <oid>] [--level-b|--lang-level-b]
+  preflight --intent <text> [--paths <a,b>] [--queue <queue.json>] [--as-of <RFC3339>]
   review-lens --pr <N> [--input <report.json|->] [--repo <owner/name>] [--format json|markdown-comment]
   verify-citations --input <verdict.json|-> --snapshot <report|snapshot.json> [--pr <N>] [--strict]
   queue inspect [--input <queue.json>|--github [--repo <owner/name>] [--worktrees]] [--as-of <RFC3339>]

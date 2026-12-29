@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { inspectSnapshot, verifySnapshot } from "@seg/app";
 import { verificationCachePath } from "@seg/infra";
@@ -45,8 +45,16 @@ describe("verification cache volatile source completeness", () => {
     expect(stableGap).toBeDefined();
 
     const cacheFile = verificationCachePath(sandbox.cwd);
-    const envelope = JSON.parse(readFileSync(cacheFile, "utf8")) as { entries: Record<string, any> };
-    const cached = Object.values(envelope.entries)[0]!;
+    const db = new DatabaseSync(cacheFile, { readOnly: true });
+    let cached: any;
+    try {
+      const row = db.prepare("SELECT value_json FROM verification_cache LIMIT 1").get() as {
+        value_json: string;
+      };
+      cached = JSON.parse(row.value_json);
+    } finally {
+      db.close();
+    }
     expect(cached.data_completeness.open_pr_queue).toBe("unavailable");
     expect(cached.data_completeness.native_receipts).toBe("off");
     expect(cached.data_completeness.not_measured).toContain(stableGap);

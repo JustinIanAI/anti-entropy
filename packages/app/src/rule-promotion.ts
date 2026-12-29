@@ -1,7 +1,7 @@
 import { RULES, stableStringify, type RuleOverride } from "@seg/core";
 import { readRuleOverrides, ruleOverridePath, writeRuleOverride } from "@seg/infra";
 import { InputError } from "./errors.js";
-import { zeroEventFprUpperBound } from "./evaluation-metrics.js";
+import { binomialFprUpperBound } from "./binomial-fpr.js";
 
 export type PromotionTarget = "advisory_review" | "convergence_digest";
 export type PromotionChannel = "formal" | "empirical" | "root_cause";
@@ -108,14 +108,17 @@ export function evaluateRulePromotion(request: { ruleId: string; evidence: unkno
     if (fpr === null || fpr >= 0.05) return reason(base, "fpr_not_below_0.05");
     const n = number(metrics.negative_pr_count);
     const suppliedUpper = number(metrics.fpr_upper_bound);
-    if (fpr === 0 && (n === null || !Number.isInteger(n) || n < 1)) {
+    if (n === null || !Number.isInteger(n) || n < 1 || (fpr > 0 && suppliedUpper === null)) {
       return reason(base, "fpr_upper_bound_not_below_0.05");
     }
-    const zeroEventUpper = fpr === 0 && n !== null ? zeroEventFprUpperBound(n) : null;
-    const upper = zeroEventUpper ?? suppliedUpper;
+    const events = number(metrics.false_positive_negative_prs);
+    if (events === null || !Number.isInteger(events) || events < 0 || events > n) {
+      return reason(base, "fpr_false_positive_count_required");
+    }
+    if (Math.abs(fpr - events / n) > 1e-12) return reason(base, "fpr_count_mismatch");
+    const upper = binomialFprUpperBound(events, n);
     if (upper === null || upper >= 0.05) return reason(base, "fpr_upper_bound_not_below_0.05");
-    if (zeroEventUpper !== null && suppliedUpper !== null
-      && Math.abs(zeroEventUpper - suppliedUpper) > 1e-12) {
+    if (suppliedUpper !== null && Math.abs(upper - suppliedUpper) > 1e-12) {
       return reason(base, "fpr_upper_bound_mismatch");
     }
     return pass(base);

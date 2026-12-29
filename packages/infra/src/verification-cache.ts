@@ -1,19 +1,10 @@
-import {
-  closeSync,
-  existsSync,
-  fsyncSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  writeSync,
-} from "node:fs";
-import { join } from "node:path";
+import { chmodSync, existsSync, lstatSync, mkdirSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { resolveGitCommonDir } from "./git/common-dir.js";
 
-const CACHE_FILE = "verify-cache.json";
-const CACHE_VERSION = 1;
+const CACHE_FILE = "seg.db";
+const SCHEMA_VERSION = 1;
 
 export interface VerificationCacheRead {
   hit: boolean;
@@ -31,7 +22,7 @@ export function verificationCachePath(cwd: string, commonDir = resolveGitCommonD
 
 function safeCacheFile(cwd: string): { path?: string; issues: string[] } {
   const path = verificationCachePath(cwd);
-  const directory = join(path, "..");
+  const directory = dirname(path);
   try {
     if (lstatSync(directory).isSymbolicLink()) return { issues: ["cache_directory_symlink"] };
   } catch (error) {
@@ -39,43 +30,67 @@ function safeCacheFile(cwd: string): { path?: string; issues: string[] } {
       return { issues: [`cache_directory_read_error:${String((error as Error).message)}`] };
     }
   }
-  try {
-    if (lstatSync(path).isSymbolicLink()) return { path, issues: ["cache_file_symlink"] };
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      return { path, issues: [`cache_file_lstat_error:${String((error as Error).message)}`] };
+  for (const suffix of ["", "-wal", "-shm"]) {
+    try {
+      if (lstatSync(`${path}${suffix}`).isSymbolicLink()) {
+        return { path, issues: ["cache_file_symlink"] };
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        return { path, issues: [`cache_file_lstat_error:${String((error as Error).message)}`] };
+      }
     }
   }
   return { path, issues: [] };
 }
 
-function readEntries(path: string): Record<string, unknown> | null {
+function openDatabase(path: string, initialize: boolean): DatabaseSync {
+  const db = new DatabaseSync(path);
   try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const envelope = parsed as { schema_version?: unknown; entries?: unknown };
-    if (envelope.schema_version !== CACHE_VERSION) return null;
-    if (!envelope.entries || typeof envelope.entries !== "object" || Array.isArray(envelope.entries)) return null;
-    return envelope.entries as Record<string, unknown>;
-  } catch {
-    return null;
+    db.exec("PRAGMA busy_timeout = 5000;");
+    if (initialize) {
+      db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
+      db.exec(`CREATE TABLE IF NOT EXISTS verification_cache (
+        cache_key TEXT PRIMARY KEY,
+        value_json TEXT NOT NULL
+      ) STRICT;`);
+      db.exec(`PRAGMA user_version = ${SCHEMA_VERSION};`);
+      chmodSync(path, 0o600);
+    }
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
   }
+}
+
+function isCorruption(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /file is not a database|database disk image is malformed/i.test(message);
+}
+
+function removeCorruptDatabase(path: string): void {
+  for (const suffix of ["", "-wal", "-shm"]) rmSync(`${path}${suffix}`, { force: true });
 }
 
 export function readVerificationCache(cwd: string, key: string): VerificationCacheRead {
   const safe = safeCacheFile(cwd);
   if (safe.issues.length > 0 || !safe.path) return { hit: false, issues: safe.issues };
-  if (!existsSync(safe.path)) return { hit: false, issues: [] };
+  const path = safe.path;
+  if (!existsSync(path)) return { hit: false, issues: [] };
 
-  let entries: Record<string, unknown> | null;
+  let db: DatabaseSync | undefined;
   try {
-    entries = readEntries(safe.path);
-  } catch (error) {
-    return { hit: false, issues: [`cache_read_error:${String((error as Error).message)}`] };
+    db = openDatabase(path, false);
+    const row = db.prepare("SELECT value_json FROM verification_cache WHERE cache_key = ?")
+      .get(key) as { value_json: string } | undefined;
+    if (!row) return { hit: false, issues: [] };
+    return { hit: true, value: JSON.parse(row.value_json), issues: [] };
+  } catch {
+    return { hit: false, issues: [] };
+  } finally {
+    db?.close();
   }
-  if (!entries) return { hit: false, issues: [] };
-  if (!Object.hasOwn(entries, key)) return { hit: false, issues: [] };
-  return { hit: true, value: entries[key], issues: [] };
 }
 
 export function writeVerificationCache(
@@ -86,29 +101,42 @@ export function writeVerificationCache(
   const safe = safeCacheFile(cwd);
   if (safe.issues.length > 0 || !safe.path) return { issues: safe.issues };
   const path = safe.path;
-  const directory = join(path, "..");
+  const directory = dirname(path);
+  let serialized: string;
+  try {
+    serialized = JSON.stringify(value);
+  } catch (error) {
+    return { issues: [`cache_write_error:${String((error as Error).message)}`] };
+  }
 
   try {
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     if (lstatSync(directory).isSymbolicLink()) return { issues: ["cache_directory_symlink"] };
-    try {
-      if (lstatSync(path).isSymbolicLink()) return { issues: ["cache_file_symlink"] };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    for (const suffix of ["", "-wal", "-shm"]) {
+      try {
+        if (lstatSync(`${path}${suffix}`).isSymbolicLink()) return { issues: ["cache_file_symlink"] };
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
     }
 
-    const entries = existsSync(path) ? readEntries(path) ?? {} : {};
-    entries[key] = value;
-    const temporary = `${path}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
-    const fd = openSync(temporary, "wx", 0o600);
+    const write = (): void => {
+      const db = openDatabase(path, true);
+      try {
+        db.prepare(`INSERT INTO verification_cache (cache_key, value_json) VALUES (?, ?)
+          ON CONFLICT(cache_key) DO UPDATE SET value_json = excluded.value_json`).run(key, serialized);
+      } finally {
+        db.close();
+      }
+    };
+
     try {
-      const serialized = JSON.stringify({ schema_version: CACHE_VERSION, entries });
-      writeSync(fd, serialized, null, "utf8");
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
+      write();
+    } catch (error) {
+      if (!isCorruption(error)) throw error;
+      removeCorruptDatabase(path);
+      write();
     }
-    renameSync(temporary, path);
     return { issues: [] };
   } catch (error) {
     return { issues: [`cache_write_error:${String((error as Error).message)}`] };

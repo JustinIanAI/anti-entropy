@@ -94,9 +94,25 @@ async function main(): Promise<number> {
       }
       return selfTestExitCode(result, strict);
     }
-    if (command === "check" || command === "preflight") {
+    if (command === "preflight") {
+      const checkOnly = [
+        "config-base", "base-oid", "base", "target-oid", "target", "pr",
+        "remote-pr-head", "remote-head", "expected-head", "native-receipt",
+        "receipt-diff-hash", "level-b", "lang-level-b",
+      ] as const;
+      const unsupported = checkOnly.find((flag) => {
+        const value = parsed.values[flag];
+        return value !== undefined && value !== false;
+      });
+      if (unsupported) {
+        throw new UsageError(`preflight does not support --${unsupported}; use check for immutable snapshots`);
+      }
+      const { runPreflightCommand } = await import("./preflight-command.js");
+      return await runPreflightCommand(parsed);
+    }
+    if (command === "check") {
       const { runCheckCommand } = await import("./check-command.js");
-      return await runCheckCommand(command, parsed);
+      return await runCheckCommand(parsed);
     }
     if (command === "review-lens" || command === "review") {
       const { runReviewLens } = await import("./local-commands.js");
@@ -138,7 +154,7 @@ async function main(): Promise<number> {
       },
     };
     process.stdout.write(`${stableStringify(output)}\n`);
-    return strict || (command === "rule" && subcommand !== "demote") ? 1 : 0;
+    return strict ? 1 : 0;
   }
 }
 

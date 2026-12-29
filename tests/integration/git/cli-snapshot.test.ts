@@ -66,15 +66,15 @@ describe("check/preflight snapshot CLI", () => {
     expect(JSON.stringify(report)).toContain(expected);
   });
 
-  it("accepts a valid immutable snapshot through check and preflight", () => {
+  it("rejects check-only snapshot anchors for preflight instead of bypassing queue analysis", () => {
     const sandbox = new GitSandbox();
-    const preflight = runCli("preflight", sandbox.cwd, baseArgs(sandbox.head()));
-    expect(preflight.status, preflight.stderr).toBe(0);
-    const snapshot = JSON.parse(preflight.stdout);
-    expect(snapshot.schema_version).toBe("seg_snapshot_result_v1");
-    expect(snapshot.analysis_status).toBe("snapshot_ready");
-    expect(snapshot.snapshot.target_content_oid).toBe(sandbox.head());
-    expect(snapshot.config.budgets.scope_drift_alert.max_commits_per_pr).toBe(12);
+    const preflight = runCli("preflight", sandbox.cwd, [
+      ...baseArgs(sandbox.head()), "--queue", "definitely-missing-queue.json",
+    ]);
+    expect(preflight.status, preflight.stderr).toBe(2);
+    expect(preflight.stdout).toBe("");
+    expect(preflight.stderr).toContain("use check");
+    expect(preflight.stderr).not.toContain("snapshot_ready");
 
     const check = runCli("check", sandbox.cwd, baseArgs(sandbox.head()));
     expect(check.status, check.stderr).toBe(0);

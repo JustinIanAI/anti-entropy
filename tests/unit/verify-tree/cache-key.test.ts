@@ -18,11 +18,12 @@ const request = {
   targetOid: snapshot.target_content_oid,
   config: { architecture: { layers: [] } },
   ruleVersions: { "arch.forbidden-layer-import": "1.0.0" },
+  detectorVersions: { runtime: "detector-v1", grammars: "grammar-v1" },
 };
 
 describe("verification cache identity", () => {
   it("is deterministic and changes for snapshot, input, config or rule-version changes", () => {
-    expect(VERIFICATION_CACHE_KEY_VERSION).toBe("seg_verify_cache_v6");
+    expect(VERIFICATION_CACHE_KEY_VERSION).toBe("seg_verify_cache_v7");
     const key = createVerificationCacheKey(request);
     expect(key).toMatch(/^[a-f0-9]{64}$/);
     expect(createVerificationCacheKey({ ...request })).toBe(key);
@@ -36,6 +37,14 @@ describe("verification cache identity", () => {
     expect(createVerificationCacheKey({
       ...request,
       ruleVersions: { "arch.forbidden-layer-import": "1.0.1" },
+    })).not.toBe(key);
+    expect(createVerificationCacheKey({
+      ...request,
+      detectorVersions: { runtime: "detector-v2", grammars: "grammar-v1" },
+    })).not.toBe(key);
+    expect(createVerificationCacheKey({
+      ...request,
+      detectorVersions: { runtime: "detector-v1", grammars: "grammar-v2" },
     })).not.toBe(key);
     expect(createVerificationCacheKey({
       ...request,

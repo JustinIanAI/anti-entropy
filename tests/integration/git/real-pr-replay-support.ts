@@ -170,6 +170,7 @@ export async function diffReplay(
     exemption_applied: scope.exemption_applied,
     scope_reasons: scope.reasons,
     findings: analysis.findings.length,
+    diff_buckets: analysis.diff_buckets,
     hunk_count: hunkCount,
     symbol_count: symbolCount,
   };

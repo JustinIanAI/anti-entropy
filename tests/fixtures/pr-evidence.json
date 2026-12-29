@@ -2,6 +2,7 @@
   "schema_version": "seg_pr_evidence_v1",
   "acquired_at": "2026-12-29T09:14:33Z",
   "cohort_acquired_at": "2026-12-29T11:50:13Z",
+  "convergence_acquired_at": "2026-12-29T12:00:14Z",
   "repositories": [
     {
       "id": "loopx",
@@ -21,6 +22,21 @@
           "review_last_state": null,
           "review_last_at": null,
           "local_availability": "present"
+        },
+        {
+          "number": 11602,
+          "head_oid": "1c69ed4aa26d4bb650437ed088436e0e01b8b173",
+          "base_oid": "57aab00a181fc48bec0144e4923c58ad36163587",
+          "merge_oid": "eebfbd9a7d72656664e91aa151eb8b7e4e34148d",
+          "merged_at": "2026-12-20T14:51:15Z",
+          "commits": 1,
+          "additions": 411,
+          "deletions": 175,
+          "changed_files": 26,
+          "review_count": null,
+          "review_last_state": null,
+          "review_last_at": null,
+          "local_availability": "missing"
         },
         {
           "number": 12359,

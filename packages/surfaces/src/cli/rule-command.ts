@@ -7,7 +7,7 @@ import {
   InputError,
   promoteRule,
 } from "@seg/app";
-import type { ParsedCli } from "./cli-options.js";
+import { UsageError, type ParsedCli } from "./cli-options.js";
 
 function readJson(path: string): unknown {
   let source: string;
@@ -37,8 +37,8 @@ function rootCauseIds(report: unknown): string[] {
 }
 
 export function runRuleFeedback(values: ParsedCli["values"]): number {
-  if (!values.input) throw new InputError("missing_input", "rule feedback requires --input <file>");
-  if (values.format !== "json") throw new InputError("unsupported_format", "rule feedback supports --format json");
+  if (!values.input) throw new UsageError("rule feedback requires --input <file>");
+  if (values.format !== "json") throw new UsageError("rule feedback supports --format json");
   const cwd = values.cwd ?? process.cwd();
   const inputPath = resolve(cwd, values.input);
   const input = readJson(inputPath);
@@ -56,9 +56,9 @@ export function runRuleFeedback(values: ParsedCli["values"]): number {
 }
 
 export function runRulePromotion(values: ParsedCli["values"]): number {
-  if (!values.rule) throw new InputError("missing_rule", "rule promote requires --rule <id>");
-  if (!values.evidence) throw new InputError("missing_evidence", "rule promote requires --evidence <file>");
-  if (values.format !== "json") throw new InputError("unsupported_format", "rule promote supports --format json");
+  if (!values.rule) throw new UsageError("rule promote requires --rule <id>");
+  if (!values.evidence) throw new UsageError("rule promote requires --evidence <file>");
+  if (values.format !== "json") throw new UsageError("rule promote supports --format json");
   const cwd = values.cwd ?? process.cwd();
   const evidence = readJson(resolve(cwd, values.evidence));
   const result = promoteRule({ cwd, ruleId: values.rule, evidence });
