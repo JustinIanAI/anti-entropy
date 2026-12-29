@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
-import { InputError, analyzeDiff, demoteRule, inspectSnapshot, type SnapshotRequest } from "@seg/app";
+import { InputError, analyzeDiff, demoteRule, inspectSnapshot, verifySnapshot, type SnapshotRequest } from "@seg/app";
 import { RULES, SEG_VERSION, stableStringify } from "@seg/core";
 
 const USAGE = `seg <command> [options]
@@ -117,7 +117,7 @@ async function main(): Promise<number> {
         goal: parsed.values.goal,
         intent: parsed.values.intent,
       });
-      if (result.ok) {
+      if (result.ok && command === "preflight") {
         if (!result.snapshot.diff_base_oid || !result.snapshot.target_content_oid) {
           throw new Error("valid snapshot is missing immutable diff OIDs");
         }
@@ -136,6 +136,18 @@ async function main(): Promise<number> {
           findings: analysis.findings,
         })}\n`);
         return 0;
+      }
+      if (result.ok) {
+        const report = await verifySnapshot({
+          cwd: parsed.values.cwd ?? process.cwd(),
+          snapshot: result.snapshot,
+          config: result.config,
+          targetOid: result.snapshot.target_content_oid!,
+          capturedAt: parsed.values["captured-at"],
+        });
+        process.stdout.write(`${stableStringify(report)}\n`);
+        const internalError = report.detector_errors.length > 0;
+        return strict && (report.analysis_status === "input_error" || internalError) ? 1 : 0;
       }
       process.stdout.write(`${stableStringify(result.report)}\n`);
       return strict ? 1 : 0;

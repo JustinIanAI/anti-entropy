@@ -1,0 +1,187 @@
+import {
+  RULES,
+  executeVerifyTree,
+  runDetectorSafely,
+  validateReportSemantics,
+  type EvaluationReport,
+  type Finding,
+  type VerifyTreeNode,
+} from "@seg/core";
+import {
+  readVerificationCache,
+  writeVerificationCache,
+} from "@seg/infra";
+import { analyzeArchitecture } from "./analyze-architecture.js";
+import type { ArchitectureAnalysis, AnalyzeArchitectureRequest } from "./architecture-types.js";
+import { analyzeDiff, type DiffAnalysis } from "./analyze-diff.js";
+import { assembleEvaluationReport, type ReportCompleteness } from "./report-assembler.js";
+import type { TrustedConfig } from "./trusted-config.js";
+import { createVerificationCacheKey, createVerificationInputHash } from "./verification-cache-key.js";
+import type { SnapshotBinding } from "@seg/core";
+
+export interface VerifySnapshotRequest {
+  cwd: string;
+  snapshot: SnapshotBinding;
+  config: TrustedConfig;
+  targetOid: string;
+  changedPaths?: readonly string[];
+  externalInputDigest?: string;
+  pathAliases?: AnalyzeArchitectureRequest["pathAliases"];
+  allowedAdapterImports?: readonly string[];
+  scannedPaths?: readonly string[];
+  mechanicalCallerGlobs?: readonly string[];
+  capturedAt?: string;
+  telemetry?: EvaluationReport["telemetry"];
+  completeness?: ReportCompleteness;
+  mode?: EvaluationReport["mode"];
+  useCache?: boolean;
+  detectors?: {
+    diff?: () => DiffAnalysis;
+    architecture?: () => ArchitectureAnalysis;
+  };
+}
+
+const NODES: VerifyTreeNode[] = [
+  { id: "input_guard", level: "L0", depends_on: [], required: true },
+  { id: "diff_governance", level: "L0", depends_on: ["input_guard"], required: true },
+  { id: "architecture_global", level: "L0", depends_on: ["input_guard"], required: true },
+];
+
+function isCachedReport(value: unknown): value is EvaluationReport {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const report = value as Partial<EvaluationReport>;
+  return report.schema_version === "seg_evaluation_report_v1"
+    && typeof report.snapshot === "object"
+    && typeof report.verify_tree_summary === "object"
+    && Array.isArray(report.findings)
+    && Array.isArray(report.detector_errors)
+    && Array.isArray(report.missing)
+    && Array.isArray(report.root_causes)
+    && Array.isArray(report.ambiguous_obligations)
+    && typeof report.data_completeness === "object"
+    && validateReportSemantics(report as EvaluationReport).length === 0;
+}
+
+export async function verifySnapshot(request: VerifySnapshotRequest): Promise<EvaluationReport> {
+  const { snapshot, config, targetOid } = request;
+  const cacheEnabled = request.useCache !== false && request.detectors === undefined;
+  const inputHash = createVerificationInputHash({
+    changedPaths: request.changedPaths ?? [],
+    externalInputDigest: request.externalInputDigest ?? snapshot.pr_goal_anchor,
+    options: {
+      pathAliases: request.pathAliases,
+      allowedAdapterImports: request.allowedAdapterImports,
+      scannedPaths: request.scannedPaths,
+      mechanicalCallerGlobs: request.mechanicalCallerGlobs,
+    },
+  });
+  const ruleVersions = Object.fromEntries(RULES.map((rule) => [rule.id, rule.version]));
+  const cacheKey = createVerificationCacheKey({ snapshot, inputHash, targetOid, config, ruleVersions });
+  let cacheIssues: string[] = [];
+
+  if (cacheEnabled) {
+    try {
+      const cached = readVerificationCache(request.cwd, cacheKey);
+      cacheIssues = cached.issues;
+      if (cached.hit && isCachedReport(cached.value)) {
+        const cachedReport = { ...cached.value };
+        delete cachedReport.telemetry;
+        return {
+          ...cachedReport,
+          snapshot: {
+            ...cachedReport.snapshot,
+            captured_at: request.capturedAt ?? snapshot.captured_at,
+          },
+          ...(request.telemetry ? { telemetry: request.telemetry } : {}),
+        };
+      }
+    } catch (error) {
+      cacheIssues.push(`cache_read_error:${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  if (!snapshot.config_base_oid || !snapshot.diff_base_oid || !snapshot.target_content_oid) {
+    return assembleEvaluationReport({
+      snapshot,
+      records: [],
+      notMeasured: cacheIssues,
+      capturedAt: request.capturedAt,
+      telemetry: request.telemetry,
+      completeness: request.completeness,
+      mode: request.mode,
+    });
+  }
+
+  let diff: DiffAnalysis | undefined;
+  let architecture: ArchitectureAnalysis | undefined;
+  const execution = await executeVerifyTree<Finding>(NODES, {
+    changedPaths: request.changedPaths ?? [],
+    externalInputDigest: request.externalInputDigest ?? snapshot.pr_goal_anchor,
+    roots: ["input_guard"],
+  }, async (node) => {
+    if (node.id === "input_guard") return { outcome: "fact" as const, findings: [] };
+
+    if (node.id === "diff_governance") {
+      const run = await runDetectorSafely("diff_governance", () => {
+        diff = request.detectors?.diff
+          ? request.detectors.diff()
+          : analyzeDiff({
+              cwd: request.cwd,
+              diffBaseOid: snapshot.diff_base_oid!,
+              targetOid,
+              config,
+              mechanicalCallerGlobs: request.mechanicalCallerGlobs,
+            });
+        return diff.findings;
+      });
+      if (run.outcome === "error") throw new Error(run.error);
+      return { outcome: "fact" as const, findings: run.findings };
+    }
+
+    const run = await runDetectorSafely("architecture_global", () => {
+      architecture = request.detectors?.architecture
+        ? request.detectors.architecture()
+        : analyzeArchitecture({
+            cwd: request.cwd,
+            targetOid,
+            config,
+            pathAliases: request.pathAliases,
+            allowedAdapterImports: request.allowedAdapterImports,
+            scannedPaths: request.scannedPaths,
+          });
+      return architecture.findings;
+    });
+    if (run.outcome === "error") throw new Error(run.error);
+    return {
+      outcome: architecture?.not_measured.length ? "insufficient" as const : "fact" as const,
+      findings: run.findings,
+      not_measured: architecture?.not_measured ?? [],
+    };
+  });
+
+  const buildReport = (extraIssues: readonly string[]) => assembleEvaluationReport({
+    snapshot,
+    records: execution.records,
+    diff,
+    architecture,
+    detectorErrors: execution.detector_errors,
+    notMeasured: [...execution.not_measured, ...cacheIssues, ...extraIssues],
+    capturedAt: request.capturedAt,
+    telemetry: request.telemetry,
+    completeness: request.completeness,
+    mode: request.mode,
+  });
+  const report = buildReport([]);
+
+  if (cacheEnabled) {
+    try {
+      const cacheReport = { ...report };
+      delete cacheReport.telemetry;
+      const write = writeVerificationCache(request.cwd, cacheKey, cacheReport);
+      if (write.issues.length > 0) return buildReport(write.issues);
+    } catch (error) {
+      return buildReport([`cache_write_error:${error instanceof Error ? error.message : String(error)}`]);
+    }
+  }
+  return report;
+}

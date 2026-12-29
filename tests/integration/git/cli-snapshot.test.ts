@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { GitSandbox, cleanupSandboxes, projectRoot } from "./helpers.js";
-import { expectValidInputError } from "./report-contract.js";
+import { expectValidEvaluationReport, expectValidInputError } from "./report-contract.js";
 
 const cli = resolve(projectRoot, "packages/surfaces/src/cli/seg.ts");
 const tsxCli = resolve(projectRoot, "node_modules/tsx/dist/cli.mjs");
@@ -68,15 +68,18 @@ describe("check/preflight snapshot CLI", () => {
 
   it("accepts a valid immutable snapshot through check and preflight", () => {
     const sandbox = new GitSandbox();
-    for (const command of ["check", "preflight"] as const) {
-      const result = runCli(command, sandbox.cwd, baseArgs(sandbox.head()));
-      expect(result.status, result.stderr).toBe(0);
-      const output = JSON.parse(result.stdout);
-      expect(output.schema_version).toBe("seg_snapshot_result_v1");
-      expect(output.analysis_status).toBe("snapshot_ready");
-      expect(output.snapshot.target_content_oid).toBe(sandbox.head());
-      expect(output.config.budgets.scope_drift_alert.max_commits_per_pr).toBe(12);
-    }
+    const preflight = runCli("preflight", sandbox.cwd, baseArgs(sandbox.head()));
+    expect(preflight.status, preflight.stderr).toBe(0);
+    const snapshot = JSON.parse(preflight.stdout);
+    expect(snapshot.schema_version).toBe("seg_snapshot_result_v1");
+    expect(snapshot.analysis_status).toBe("snapshot_ready");
+    expect(snapshot.snapshot.target_content_oid).toBe(sandbox.head());
+    expect(snapshot.config.budgets.scope_drift_alert.max_commits_per_pr).toBe(12);
+
+    const check = runCli("check", sandbox.cwd, baseArgs(sandbox.head()));
+    expect(check.status, check.stderr).toBe(0);
+    const report = expectValidEvaluationReport(JSON.parse(check.stdout));
+    expect(report.snapshot.target_content_oid).toBe(sandbox.head());
   });
 
   it("adds conservative diff buckets and schema-valid findings to successful check output", () => {
@@ -88,8 +91,8 @@ describe("check/preflight snapshot CLI", () => {
 
     const result = runCli("check", sandbox.cwd, baseArgs(base));
     expect(result.status, result.stderr).toBe(0);
-    const output = JSON.parse(result.stdout);
-    expect(output.analysis_status).toBe("snapshot_ready");
+    const output = expectValidEvaluationReport(JSON.parse(result.stdout));
+    expect(output.analysis_status).not.toBe("snapshot_ready");
     expect(output.diff_buckets.production_code.files).toBe(1);
     expect(output.diff_buckets.production_code.additions).toBe(1);
     expect(output.findings).toEqual(expect.arrayContaining([

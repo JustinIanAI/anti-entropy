@@ -1,4 +1,5 @@
 export * from "./git/common-dir.js";
+export * from "./verification-cache.js";
 export * from "./git/config-blob.js";
 export * from "./git/diff.js";
 export * from "./git/oid.js";

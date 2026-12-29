@@ -15,3 +15,4 @@ export * from "./architecture/extract.js";
 export * from "./architecture/contracts.js";
 export * from "./verify/dag.js";
 export * from "./verify/detector.js";
+export * from "./verify/tree.js";

@@ -23,9 +23,9 @@
 - [x] T07 架构图提取与五类形式化不变量适配
   - 验证：141/141 通过（#235 默认 skip），typecheck/build 通过；跨层/IO/surface 绕过、网关最小路径、全局入口分母、numeric/enum、合法变体及 not_measured 覆盖，主文件拆至 290 行
   - 状态：✅
-- [ ] T08 VerifyTree DAG、剪枝、数据完备性与缓存
-  - 验证：DAG 完整性、三态守恒、异常隔离、缓存漂移与零污染
-  - 状态：⏳
+- [x] T08 VerifyTree DAG、剪枝、数据完备性与缓存
+  - 验证：158/158 通过（#235 默认 skip），schema:check/typecheck/build 通过；DAG 孤儿/环/依赖、必需全局节点、三态守恒、异常隔离、缓存漂移/symlink 与工作树零污染覆盖，check 输出合法完整报告
+  - 状态：✅
 - [ ] T09 L1 文档、规模、棘轮与退场规则
   - 验证：死链/引用、薄入口、shortcut、retired path 及负例
   - 状态：⏳

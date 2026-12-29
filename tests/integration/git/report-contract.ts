@@ -16,9 +16,21 @@ export function expectValidFinding(finding: Finding): void {
   expect(validateFinding(finding), JSON.stringify(validateFinding.errors?.slice(0, 5))).toBe(true);
 }
 
-export function expectValidInputError(value: unknown): EvaluationReport {
+export function expectValidEvaluationReport(value: unknown): EvaluationReport {
   expect(validate(value), JSON.stringify(validate.errors?.slice(0, 5))).toBe(true);
   const report = value as EvaluationReport;
+  expect(report.schema_version).toBe("seg_evaluation_report_v1");
+  expect(validateReportSemantics(report)).toEqual([]);
+  expect(report.verify_tree_summary.total_nodes).toBe(
+    report.verify_tree_summary.pruned_clean_nodes
+    + report.verify_tree_summary.verified_fact_nodes
+    + report.verify_tree_summary.ambiguous_slice_nodes,
+  );
+  return report;
+}
+
+export function expectValidInputError(value: unknown): EvaluationReport {
+  const report = expectValidEvaluationReport(value);
   expect(report.schema_version).toBe("seg_evaluation_report_v1");
   expect(report.analysis_status).toBe("input_error");
   expect(validateReportSemantics(report)).toEqual([]);
