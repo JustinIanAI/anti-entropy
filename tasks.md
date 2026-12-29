@@ -58,7 +58,8 @@
   - 状态：✅
 - [ ] T17 M1 本地固定 revision、真实 PR 补采与 Shadow 验收
   - 验证：31 个固定 PR 已纳入回放（新增 #11602）；原 30 个样本中，原始只读根 28 PASS + #124/#136 UNAVAILABLE，临时补对象后 30/30 PASS，#235 真实仓 4/4；回放改用生产 merge-base 作为 diff_base 后，#11639 为 101 files/+9618/-5805、三项 API 差均 0，#124/#136 同样为 0；新增 20 个 clone cohort PR 全部 PASS，共 555 hunks/558 symbols，只证明确定性覆盖；真实首 50 PR（231 文件名、31 edges/30 relationships）P95 1.884ms、顺序无关，全量打开队列 336 PR/4 页无错误，真实条件请求观察到 304；仅最小 OID/计数/时间戳和脱敏聚合入库；对 #12359 的完整不可变 `check` 因 base 缺 `.seg/architecture.yaml` 返回 `missing_config/input_error`，不能计作 Shadow clean 或 FP=0，真实 GitHub #12359 只读 `review-lens` 绑定与投影已跑通
-  - 状态：⏸ 离线项完成；真实 Shadow/维护者盲评、loopx-workflow 适配器实际接入与联调、人工依赖/review ground truth 与业务观察证据外部阻塞，未按完成勾选
+  - 状态：⏸ 离线项完成；真实 Shadow/维护者盲评、workflow_delivery_view 实际契约联调、人工依赖/review ground truth 与业务观察证据外部阻塞，未按完成勾选
+  - workflow 部分证据（不等于 T17 完成）：经用户授权，loopx-workflow 分支 `feature/seg-shadow-adapter` 在 `6064ce3` 上保留未提交的四个适配器文件；`LOOPX_SEG_SHADOW=1` 才启用，默认零进程，仅在宿主 submit 的原生校验/发布/readback 后附加独立 `seg_shadow`，超时、异常、非零及 PR/仓库/head/report/snapshot 绑定失败均返回原对象；冻结 tree `d7eb7dd` 独立复审 PROCEED，adapter 30/30、host-delegation 40/40，typecheck/lint/ratchet 通过；真实 #11602 返回 `missing_config/input_error` 后被丢弃，不计 Shadow 成功；参考仓未提交、未推送，既有 `.loopx/registry.json` 与用户未跟踪文件未动
 - [x] T18 Level-B 精确引用与跨运行时词表对称
   - 验证：327/327 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；20 项语言无关引用表覆盖解构/遮蔽/别名/重导出/循环歧义/Python 相对导入，全树残留与 unresolved 并存、off/partial 不猜 clean、闭集双向漂移与 consumer-only 死字面量、缓存隔离覆盖；无重型默认 LSP/二进制依赖
   - 状态：✅
@@ -69,7 +70,7 @@
   - 验证：374/374 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；manifest/顺序/标签哈希、预测完整性、TP/FP/FPR/folding/preserve/citation/P95/token 与 M1/M2 paired 消融覆盖；实测 formal 9.997ms、warm 45.231ms、preflight service 98.478ms、queue P95 6.114ms；合成样本 promotion_eligible=false，Level-B 保持默认 off
   - 状态：⏸ 离线 harness/性能完成；真实仓外独立留出、标注研发分离、维护者盲评、宿主常驻零降分及 M2 净增益外部证据阻塞，未按完成勾选
 - [x] T21 规则反馈窗口、晋升和一分钟降级
-  - 验证：393/393 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；event/PR-root-rule 去重、30 天窗口与 15% 严格边界、4/20 降级、幂等 apply、common-dir override 接入和缓存隔离；新 CLI 进程即时生效且工作树不变；三通道晋升证据拒绝合成/不足指标，PR/digest 按 lifecycle 过滤，无真实晋升；补强制 negative/false-positive 计数、FPR 算术一致性和 Clopper–Pearson 上界重算，拒绝伪造 upper bound，待冻结 SHA 复审
+  - 验证：393/393 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；event/PR-root-rule 去重、30 天窗口与 15% 严格边界、4/20 降级、幂等 apply、common-dir override 接入和缓存隔离；新 CLI 进程即时生效且工作树不变；三通道晋升证据拒绝合成/不足指标，PR/digest 按 lifecycle 过滤，无真实晋升；补强制 negative/false-positive 计数、FPR 算术一致性和 Clopper–Pearson 上界重算，拒绝伪造 upper bound，冻结 SHA `0ca6e25` 复审 G1/G2 PROCEED
   - 状态：✅ 复审 G1/G2 PROCEED @0ca6e25
 - [x] T22 高频现象指纹与只读 Playbook 目录
   - 验证：400/400 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；14 个通用条目显式覆盖 24 条规则，未知现象稳定回退；跨 PR/不同 target 指纹一致，preserve 合并且槽位符合协议；`playbook list/show` 构建后 CLI 通过，无网络、改码或样本私密数据
@@ -77,5 +78,5 @@
 - [ ] T23 Q1–Q6、Cohort A–D 与最终发布验收
   - 验证：410/410 通过（5 个真实回放默认 skip），含 #124/#136 的显式固定 revision 回放 5/5 通过；`q:m0` 的 Q1–Q6 离线套件全绿，typecheck/build/schema/skills/arch/self-test/diff-check 通过；141 文件、14984 LOC、最大 299 行；formal/warm/cold CLI 与 queue benchmark 通过，优化后本机 preflight service P95 6.66ms，Node 22.22.0 的 GitHub Actions run 52519800971 全绿（0ca6e25，含 SQLite/并发/dist 性能）；补齐 claude/codex/antigravity/cursor/generic 五宿主显式 target 安装测试
   - Q1–Q6 边界：Q1 仅离线破坏输入和固定样本，真实维护者盲评未签署；Q2 合成七文件波通过，#12345–#12361/#12461/#12465–#12475 共 20 个真实 PR 已完成 merge-base/diff/hunk/symbol 回放，但跨 PR 同构折叠与人工 TP/FP 未验证；Q3 形式化反例与 preserve 测试通过，真实人工依赖图未标注；Q4 灰区/10KB/未知错误和报告校验通过，连续两个观察窗 `<10%` 业务阻塞及零事故无运营证据；Q5 #11639 已测得 75 个生产文件 +8699/-5761、净增 2938，分类器判定 mechanical_caller_migration=0，13 个纯删文件共 -2467；这些删减不等于样板/调用方收敛，真实迁移语义与重复代码净删减仍未标注，因此未获豁免，22 个已测 cohort PR 的分类器 mechanical 计数均为 0；#11602 已补采并回放为 26 files/+411/-175、生产 19 files/+287/-167，API 三项差为 0，仍因 non_mechanical_files_exceeded drift，尚无真实收敛豁免；Q6 缓存/降级/五宿主离线及真实首 50 PR 队列 P95 1.884ms 已通过，跨机持久缓存、宿主常驻零降分和净节省未测量
-  - Cohort A–D：A 已验证 20 个 clone cohort 及 #12359/#12462/#12343 的确定性 diff/hunk/symbol，跨 PR 同构折叠、真实七克隆与 preserve ground truth 不足；B #11639/#56/#124/#136 等可回放且 API 计数一致，盲评未完成；C #83/#62/#131 入口分母可读取但存在 not_measured，不能声称完整 clean；D #235 真实仓测试及离线依赖波通过，只读调查确认 loopx-workflow 尚无 SEG 适配器/总开关，实际关闭、异常隔离和目标仓联调需参考仓接入后执行
+  - Cohort A–D：A 已验证 20 个 clone cohort 及 #12359/#12462/#12343 的确定性 diff/hunk/symbol，跨 PR 同构折叠、真实七克隆与 preserve ground truth 不足；B #11639/#56/#124/#136 等可回放且 API 计数一致，盲评未完成；C #83/#62/#131 入口分母可读取但存在 not_measured，不能声称完整 clean；D #235 真实仓测试及离线依赖波通过；loopx-workflow 最小 SEG 适配器、总开关和异常撤退已在 `feature/seg-shadow-adapter` 通过 30/30 隔离测试及独立复审（tree `d7eb7dd`），但具备 SEG 配置的真实目标仓完整 review 观测、`workflow_delivery_view_v1` 契约和连续运营观察仍未验证
   - 状态：⏸ 工程实现与本地/CI 自动验收完成；真实 Shadow、人工盲评、独立留出、两个观察窗、实际 rework 净节省及 Cohort A–D 运营签署外部阻塞
