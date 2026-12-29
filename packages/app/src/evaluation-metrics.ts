@@ -243,7 +243,7 @@ export function calculateMetrics(
   const upperStatus: ThresholdStatus = upper === null
     ? { status: "insufficient_data", observed: null, threshold: 0.05 }
     : upper < 0.05 ? { status: "pass", observed: upper, threshold: 0.05 }
-      : { status: negativeCount < FPR_ZERO_EVENT_MIN_N ? "insufficient_data" : "fail", observed: upper, threshold: 0.05 };
+      : { status: fprMetrics.numerator === 0 && negativeCount < FPR_ZERO_EVENT_MIN_N ? "insufficient_data" : "fail", observed: upper, threshold: 0.05 };
   const metrics: VariantMetrics = {
     overall: finalOverall(overall), by_rule: byRule,
     pr: { tp: prTp, fp: prFp, fn: prFn, precision: prPrecision, negative_pr_count: negativeCount, false_positive_negative_prs: negativeFp },

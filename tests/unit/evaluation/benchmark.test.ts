@@ -294,6 +294,24 @@ describe("evaluateBenchmark metrics and frozen evidence", () => {
       .toBeCloseTo(0.046559811453538935, 12);
   });
 
+  it("fails the exact upper bound for a nonzero event even below the zero-event sample threshold", () => {
+    const cases = Array.from({ length: 58 }, (_, index) => ({
+      case_id: `negative-${String(index + 1).padStart(3, "0")}`,
+      labels: negativeLabels(),
+    }));
+    const manifest = makeManifest(cases);
+    const predictions = cases.map((item) => negativePrediction(item.case_id));
+    predictions[0]!.findings = [finding("false-positive", null)];
+    const result = evaluateBenchmark(request(manifest, predictions, predictions));
+    expect(result.metrics.m1.thresholds.channel_2.fpr.status).toBe("pass");
+    expect(result.metrics.m1.thresholds.channel_2.fpr_upper_bound).toMatchObject({
+      status: "fail",
+      threshold: 0.05,
+    });
+    expect(result.metrics.m1.thresholds.channel_2.fpr_upper_bound.observed)
+      .toBeCloseTo(0.0791978105000255, 12);
+  });
+
   it("accepts explicit finding-to-truth matches and counts obligation/error evidence", () => {
     const manifest = makeManifest([{ case_id: "c1", labels: positiveLabels() }]);
     const predictionWithMatches = positivePrediction("m2");
@@ -393,6 +411,10 @@ describe("evaluateBenchmark fail-closed prediction and manifest validation", () 
     ["invalid_preserve_status", (request: EvaluationRequest) => {
       const item = (request.m1 as { predictions: Array<{ preserve: unknown[] }> }).predictions[0]!;
       item.preserve = [{ anchor_id: "keep-1" }];
+    }],
+    ["invalid_preserve_status", (request: EvaluationRequest) => {
+      const item = (request.m1 as { predictions: Array<{ preserve: unknown[] }> }).predictions[0]!;
+      item.preserve = ["keep-1"];
     }],
     ["invalid_preserve_status", (request: EvaluationRequest) => {
       const item = (request.m1 as { predictions: Array<{ preserve: unknown[] }> }).predictions[0]!;

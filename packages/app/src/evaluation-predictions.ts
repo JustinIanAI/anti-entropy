@@ -187,7 +187,7 @@ function normalizeCase(
   }
   const preserve = new Map<string, string>();
   for (const raw of array(prediction.preserve ?? prediction.preserve_anchors ?? [], "invalid_preserve")) {
-    const item = typeof raw === "string" ? { anchor_id: raw, status: "preserved" } : record(raw, "invalid_preserve");
+    const item = record(raw, "invalid_preserve_status");
     const id = requiredString(item.anchor_id ?? item.preserve_id, "dangling_preserve_reference");
     if (!labels.preserve.includes(id)) throw new InputError("dangling_preserve_reference", `dangling_preserve_reference:${caseId}`);
     if (preserve.has(id)) throw new InputError("duplicate_preserve_result", `duplicate_preserve_result:${caseId}`);
