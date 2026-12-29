@@ -2,9 +2,9 @@
 
 > 执行顺序以 `.trae/documents/seg-m0-m3-implementation-plan.md` 为准。只有实际验证通过才能勾选；外部证据不足的子项明确标记阻塞。
 
-- [ ] T01 初始化 TypeScript monorepo 与测试闭环
-  - 验证：npm test / npm run typecheck / npm run build；Git 基线与私有远端
-  - 状态：⏳
+- [x] T01 初始化 TypeScript monorepo 与测试闭环
+  - 验证：8/8 测试通过，typecheck/build 通过；基线提交 `1119ed2`，私有远端 `JustinIanAI/anti-entropy` 已创建
+  - 状态：✅
 - [ ] T02 提取可执行 Schema 并完成契约澄清
   - 验证：有效样例通过、负例拒绝、语义交叉引用守恒
   - 状态：⏳
