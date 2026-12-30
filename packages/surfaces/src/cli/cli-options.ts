@@ -59,8 +59,6 @@ export function parseCliOptions(argv: string[]) {
       worktrees: { type: "boolean", default: false },
       "github-api": { type: "string" },
       "github-token": { type: "string" },
-      "native-receipt": { type: "string" },
-      "receipt-diff-hash": { type: "string" },
       goal: { type: "string" },
       intent: { type: "string" },
       paths: { type: "string" },

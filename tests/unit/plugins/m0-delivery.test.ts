@@ -28,7 +28,6 @@ describe("M0 delivery gates", () => {
       "npm run build",
       "node packages/surfaces/dist/cli/seg.js self-test --strict-self-check",
     ]) expect(workflow).toContain(command);
-    expect(workflow).not.toContain("loopx");
   });
 
   it("runs architecture boundaries and a per-file LOC cap", () => {

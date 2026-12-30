@@ -1,19 +1,10 @@
 import { spawnSync } from "node:child_process";
-import {
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 
 const root = resolve(import.meta.dirname, "../../..");
-const guardSource = resolve(root, "scripts/seg-arch-guard.mjs");
 
 describe("T23A-5 GitHub PR artifact workflow", () => {
   it("uses read-only PR analysis, a fixed release and always retains report artifacts", () => {
@@ -61,67 +52,5 @@ describe("T23A-5 GitHub PR artifact workflow", () => {
       encoding: "utf8",
     });
     expect(nodeCheck.status, nodeCheck.stderr).toBe(0);
-  });
-});
-
-function guardFixture() {
-  const cwd = mkdtempSync(join(tmpdir(), "seg-loopx-guard-"));
-  mkdirSync(join(cwd, "scripts"), { recursive: true });
-  copyFileSync(guardSource, join(cwd, "scripts/seg-arch-guard.mjs"));
-  writeFileSync(join(cwd, "scripts/seg-loc-baseline.json"), JSON.stringify({ max_total_lines: 100000 }));
-  writeFileSync(join(cwd, "package.json"), JSON.stringify({ private: true }));
-  return {
-    cwd,
-    write(path: string, content: string) {
-      const absolute = join(cwd, path);
-      mkdirSync(dirname(absolute), { recursive: true });
-      writeFileSync(absolute, content);
-    },
-    run() {
-      const result = spawnSync(process.execPath, [join(cwd, "scripts/seg-arch-guard.mjs")], {
-        cwd,
-        encoding: "utf8",
-      });
-      return { status: result.status, report: JSON.parse(result.stdout) };
-    },
-    cleanup() {
-      rmSync(cwd, { recursive: true, force: true });
-    },
-  };
-}
-
-describe("T23A-5 LoopX-free architecture guard", () => {
-  it.each([
-    ["packages/app/package.json", JSON.stringify({ dependencies: { "@loopx/private-verify": "1.0.0" } }), "forbidden LoopX package dependency"],
-    ["package.json", JSON.stringify({ devDependencies: { loopx: "1.0.0" } }), "forbidden LoopX package dependency"],
-    ["packages/core/src/private.ts", "export const dir = process.env.LOOPX_PRIVATE_VERIFY_TREES_DIR;", "LOOPX_PRIVATE_VERIFY_TREES_DIR"],
-    ["packages/app/src/external.ts", "export const binding = 'external-pack-binding';", "external-pack"],
-    ["packages/surfaces/src/legacy-path.ts", "export const path = '.loopx/receipt.json';", ".loopx"],
-    ["packages/infra/src/private.ts", "export const dir = process.env.LOOPX_PRIVATE_VERIFY_TREES_DIR;", "LOOPX_PRIVATE_VERIFY_TREES_DIR"],
-    ["packages/infra/src/external.ts", "export const binding = 'external-pack-binding';", "external-pack"],
-    ["packages/infra/src/other-path.ts", "export const path = '.loopx/other.json';", ".loopx"],
-  ])("blocks %s", (path, content, expected) => {
-    const fixture = guardFixture();
-    try {
-      fixture.write(path, content);
-      const result = fixture.run();
-      expect(result.status).toBe(1);
-      expect(result.report.violations.join("\n")).toContain(expected);
-    } finally {
-      fixture.cleanup();
-    }
-  });
-
-  it("allows only the explicit infra legacy receipt adapter and historical documentation", () => {
-    const fixture = guardFixture();
-    try {
-      fixture.write("packages/app/package.json", JSON.stringify({ dependencies: { yaml: "^2.9.1" } }));
-      fixture.write("packages/infra/src/native/receipt-v0.ts", "export const path = '.loopx/anti_entropy_receipt.json';");
-      fixture.write("docs/research/history.md", "@loopx/* LOOPX_PRIVATE_VERIFY_TREES_DIR external-pack .loopx");
-      const result = fixture.run();
-      expect(result.status, result.report.violations.join("\n")).toBe(0);
-    } finally {
-      fixture.cleanup();
-    }
   });
 });

@@ -32,16 +32,6 @@ export async function runCheckCommand(parsed: ParsedCli): Promise<number> {
     intent: values.intent,
   });
   if (result.ok) {
-    const receipt = values["native-receipt"] ? (await import("@seg/infra")).probeNativeReceipt({
-      cwd,
-      receiptPath: values["native-receipt"],
-      expectedDiffHash: values["receipt-diff-hash"],
-      expected: {
-        baseOid: result.snapshot.diff_base_oid ?? undefined,
-        headOid: values["expected-head"] ?? values["remote-pr-head"] ?? values["remote-head"] ?? values["target-oid"],
-        targetContentOid: result.snapshot.target_content_oid ?? undefined,
-      },
-    }) : undefined;
     const report = await verifySnapshot({
       cwd,
       snapshot: result.snapshot,
@@ -49,13 +39,6 @@ export async function runCheckCommand(parsed: ParsedCli): Promise<number> {
       targetOid: result.snapshot.target_content_oid!,
       capturedAt: values["captured-at"],
       levelB: values["level-b"] === true || values["lang-level-b"] === true,
-      ...(receipt ? {
-        completeness: {
-          open_pr_queue: "unavailable" as const,
-          native_receipts: receipt.status,
-          not_measured: receipt.status === "consumed" ? [] : [`native_receipt:${receipt.reason}`],
-        },
-      } : {}),
     });
     process.stdout.write(`${stableStringify(report)}\n`);
     const internalError = report.detector_errors.length > 0;

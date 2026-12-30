@@ -102,8 +102,7 @@ async function main(): Promise<number> {
     if (command === "preflight") {
       const checkOnly = [
         "config-base", "base-oid", "base", "target-oid", "target", "pr",
-        "remote-pr-head", "remote-head", "expected-head", "native-receipt",
-        "receipt-diff-hash", "level-b", "lang-level-b",
+        "remote-pr-head", "remote-head", "expected-head", "level-b", "lang-level-b",
       ] as const;
       const unsupported = checkOnly.find((flag) => {
         const value = parsed.values[flag];

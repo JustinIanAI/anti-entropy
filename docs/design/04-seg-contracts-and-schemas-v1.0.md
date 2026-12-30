@@ -1088,15 +1088,15 @@ CI 报告直接持久化 `review-lens --format json` 的完整信封，并可从
 ```json
 {
   "schema_version": "seg_upstream_catalog_v1",
-  "namespace": "loopx-core",
-  "source_repository": "loopx-project/loopx",
+  "namespace": "example-core",
+  "source_repository": "example-project/core",
   "exported_at_revision": "45ceeb687c",
   "capabilities": [
     {
       "capability_id": "anti-entropy-governance",
       "status": "active",
-      "entry_protocols": ["loopx_anti_entropy_receipt_v0"],
-      "cli_entrypoints": ["loopx anti-entropy inspect", "loopx anti-entropy verify"],
+      "entry_protocols": ["example_anti_entropy_receipt_v0"],
+      "cli_entrypoints": ["example anti-entropy inspect", "example anti-entropy verify"],
       "summary": "Deterministic AST delete-first retirement and ghost-code hygiene oracle"
     }
   ]

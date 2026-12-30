@@ -13,7 +13,7 @@
 
 1. **零 MCP 极简插件从 M0 同步交付**：不开发 MCP Server；M0 直接交付零外部模型依赖的 `seg` CLI + 3 个 `<= 400 B` 超薄 Skill（`seg-preflight`、`seg-dev-guard`、`seg-review-lens`，常驻描述仅 `293 B`）+ 非阻塞 Git Hooks 壳，任意 Agent 开箱即调。
 2. **对外绝对旁路（`Exit 0`），对内严格自检（`--strict-self-check`）**：面向业务分支与业务 PR 恒返 `Exit 0`；引擎自身 CI 通过 `seg self-test --strict-self-check` 强制校验 `#235/#239/#244/#245` 5 类破坏性输入必置 `analysis_status: "input_error"`，绝不伪造 `clean`。
-3. **LoopX-free 独立运行，仅保留显式 legacy receipt 适配**：默认不依赖 LoopX 包、私有 `verify-tree` 环境或 external-pack；只有 `packages/infra/src/native/receipt-v0.ts` 可读取既有 `.loopx/anti_entropy_receipt.json` 收据。生产 manifest、core/app/surfaces 源码由架构守卫检查，历史研究文档不受此限制。
+3. **通用、独立的反熵引擎**：运行时不依赖特定外部工作流系统的包、私有环境或专有收据格式；历史研究样本只作为测试与证据保留，不为特定产品增加关键词或依赖扫描。
 4. **实测人日动态校准工期**：废除死板的“10 天全包”承诺与 `400 LOC` 切片下限；以首个真实队列时间切片（SEG）与首个真实 Feature 输入链（Workflow）的实测耗时校准后续人日，单独分列等待外部权限和留出样本采集的日历时间。
 
 ---

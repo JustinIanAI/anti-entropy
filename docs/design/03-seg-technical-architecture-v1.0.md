@@ -60,7 +60,7 @@ flowchart TB
   subgraph Infra["Layer 1 · 基础设施适配层 (packages/infra/*)"]
     GIT["Immutable Three-Tuple Git Engine\n(config_base / diff_base / target_snapshot, diff -z -M, containment)"]
     AST["Tree-sitter Level-A & Optional Level-B Oracles\n(TS/JS, Python, Markdown/YAML Prose AST)"]
-    QUE["Read-Only Queue & Native Receipt Probes\n(GitHub ETag / Local Worktrees / loopx_anti_entropy_receipt_v0)"]
+    QUE["Read-Only Queue Probes\n(GitHub ETag / Local Worktrees)"]
     DB["Optional Rebuildable Cache (<git-common-dir>/seg/seg.db)"]
   end
 

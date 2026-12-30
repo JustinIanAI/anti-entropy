@@ -36,19 +36,18 @@ const cases = [
   },
   {
     id: "Q3",
-    title: "queue identity, native receipts and orthogonal preserve",
+    title: "queue identity and orthogonal preserve",
     suites: [
       "tests/unit/reasoning/root-cause-folder.test.ts",
       "tests/unit/reasoning/report-integration.test.ts",
       "tests/unit/queue-receipts/github-queue.test.ts",
-      "tests/unit/queue-receipts/native-receipts.test.ts",
       "tests/integration/git/worktrees.test.ts",
       "tests/integration/cli/t13-queue-sources.test.ts",
       "tests/integration/git/volatile-completeness-cache.test.ts",
       "tests/unit/queue-graph/queue-graph.test.ts",
       "tests/integration/cli/t14-queue-graph.test.ts",
     ],
-    external: ["live GitHub queue evidence and real loopx writer receipt interoperability require external authorization; automated tests use local mocks and synthetic fixtures", "historical PR replay is not claimed without the original PR snapshots"],
+    external: ["live GitHub queue evidence requires external authorization; automated tests use local mocks and synthetic fixtures", "historical PR replay is not claimed without the original PR snapshots"],
   },
   {
     id: "Q4",
