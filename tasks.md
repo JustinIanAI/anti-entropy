@@ -94,9 +94,9 @@
 - [x] T23A-4 可发布包元数据、运行时资产与 tarball 独立安装
   - 验证：package contract 先 RED 后 GREEN；全量 474 passed、6 skipped，typecheck/schema/skills/arch 通过；四包实际 pack，系统临时 consumer 使用本地 tgz overrides 安装，help/init/HEAD check/schemas/3 skills 通过，并在 `98fd4bf1` 干净 detached worktree 的 `npm ci` 后复验；审查范围 `42b4731e654017891eeb1733a457851dfd768b68...98fd4bf1e3cc209334d0a1a93aae2179c54e83d6`，结论 PROCEED，未执行 npm publish
   - 状态：✅
-- [ ] T23A-5 CI 报告产物、接入文档与 LoopX-free 依赖守卫
-  - 验证：待 workflow 契约、文档/负向 fixture 和独立 entropy-reviewer PROCEED
-  - 状态：⏳
+- [x] T23A-5 CI 报告产物与接入文档
+  - 验证：workflow 权限/固定版本/单次分析/同源 Markdown/always 产物及隐藏文件上传断言通过；全量 465 passed、6 skipped，typecheck/build/schema/skills/arch 通过；四 tarball consumer 验证 JSON/Markdown/stderr；按用户决定删除专项守卫和专有 receipt CLI/适配器，仅保留测试样本；审查范围 `8a0897e028d39ef959e9416c577a332700ebe25d...ce80f8a62423844b8d82796ab641ffa1a4954475`，结论 PROCEED，未运行 hosted Actions、未 npm publish
+  - 状态：✅
 - [ ] T23A-6 全量验收、隔离 strict self-check 与交付证据
   - 验证：待全量测试、verify:m0、性能、package 和隔离副本证据；外部 cohort 不因此解除阻塞
   - 状态：⏳
