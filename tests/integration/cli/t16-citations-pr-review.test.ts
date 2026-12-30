@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { GitSandbox, cleanupSandboxes, git } from "../git/helpers.js";
+import { GitSandbox, cleanupSandboxes, git, snapshotSegState } from "../git/helpers.js";
 import { writeVerificationCache } from "../../../packages/infra/src/verification-cache.js";
 
 const root = resolve(import.meta.dirname, "../../..");
@@ -180,6 +180,7 @@ describe("T16 review-lens immutable GitHub head", () => {
     const base = repo.commitAll("base review policy");
     repo.write(".seg/architecture.yaml", "schema_version: [broken-in-pr-head\n");
     repo.write(".seg/review.yaml", "schema_version: [broken-review-in-pr-head\n");
+    repo.write(".seg/receipts/current.json", `{"bound_head":"${base}"}\n`);
     const head = repo.commitAll("candidate policy mutation");
     const mock = await mockPull({ head, base, queueStatus: 503 });
 
@@ -197,6 +198,15 @@ describe("T16 review-lens immutable GitHub head", () => {
       target_content_oid: head,
     });
     expect(output.review_comment.presentation_mode).toBe("trial");
+
+    const stateBeforeTrialRerun = snapshotSegState(repo.cwd);
+    const rerun = await run([
+      "review-lens", "--pr", "123", "--repo", "acme/widgets", "--github-api", mock.api,
+      "--cwd", repo.cwd, "--format", "json", "--trial",
+    ], repo.cwd);
+    expect(rerun.status, rerun.stderr || rerun.stdout).toBe(0);
+    expect(json(rerun.stdout)).toMatchObject({ review_comment: { presentation_mode: "trial" } });
+    expect(snapshotSegState(repo.cwd)).toEqual(stateBeforeTrialRerun);
   }, 30000);
 
   it("degrades only queue completeness when Open PR collection fails", async () => {

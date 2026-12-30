@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 export const projectRoot = resolve(import.meta.dirname, "../../..");
 const directories: string[] = [];
@@ -23,6 +24,35 @@ export function git(cwd: string, args: string[]): string {
       GIT_COMMITTER_EMAIL: "seg@example.invalid",
     },
   }).trimEnd();
+}
+
+function directoryState(directory: string): Record<string, string> | null {
+  if (!existsSync(directory)) return null;
+  const files: Record<string, string> = {};
+  const visit = (current: string) => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const absolute = join(current, entry.name);
+      if (entry.isDirectory()) {
+        visit(absolute);
+      } else if (entry.isFile()) {
+        files[relative(directory, absolute)] = createHash("sha256")
+          .update(readFileSync(absolute))
+          .digest("hex");
+      } else {
+        files[relative(directory, absolute)] = entry.isSymbolicLink() ? "symlink" : "non-file";
+      }
+    }
+  };
+  visit(directory);
+  return files;
+}
+
+export function snapshotSegState(cwd: string) {
+  const commonDir = resolve(cwd, git(cwd, ["rev-parse", "--git-common-dir"]));
+  return {
+    commonSeg: directoryState(join(commonDir, "seg")),
+    trustedSeg: directoryState(join(cwd, ".seg")),
+  };
 }
 
 export function configFiles(maxCommits = 12): Record<string, string> {

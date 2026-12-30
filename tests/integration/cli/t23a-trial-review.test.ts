@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { projectReviewComment, readTrustedConfig } from "@seg/app";
 import { writeRuleOverride } from "@seg/infra";
-import { cleanupSandboxes, GitSandbox, projectRoot } from "../git/helpers.js";
+import { cleanupSandboxes, git, GitSandbox, projectRoot, snapshotSegState } from "../git/helpers.js";
 
 const cli = resolve(projectRoot, "packages/surfaces/src/cli/seg.ts");
 const tsxCli = resolve(projectRoot, "node_modules/tsx/dist/cli.mjs");
@@ -82,8 +82,15 @@ function review(repo: GitSandbox, report: unknown, trial = false): any {
 describe("T23A-2 trial review projection", () => {
   it("keeps shadow hidden by default and explicitly previews it with --trial without promoting it", () => {
     const { repo, base } = violationRepo();
+    writeRuleOverride(repo.cwd, "arch.pure-layer-io-import", {
+      enabled: false,
+      lifecycle: "shadow",
+      reason: "pre-existing override must remain byte-identical",
+    });
     const report = checkViolation(repo, base);
+    repo.write(".seg/receipts/current.json", `{"bound_head":"${base}"}\n`);
     const before = JSON.stringify(report.findings);
+    const stateBeforeReview = snapshotSegState(repo.cwd);
 
     const hidden = review(repo, report);
     expect(hidden.review_comment.root_causes).toEqual([]);
@@ -104,6 +111,57 @@ describe("T23A-2 trial review projection", () => {
     expect(shown.review_comment.markdown).toContain("试用预览");
     expect(report.findings.find((finding: any) => finding.rule_id === ruleId).rule_lifecycle).toBe("shadow");
     expect(JSON.stringify(report.findings)).toBe(before);
+    expect(stateBeforeReview.commonSeg?.["rule-overrides.json"]).toBeDefined();
+    expect(stateBeforeReview.trustedSeg?.[join("receipts", "current.json")]).toBeDefined();
+    expect(snapshotSegState(repo.cwd)).toEqual(stateBeforeReview);
+  });
+
+  it("caps multiple roots at three when using the init-generated preview policy", () => {
+    const repo = new GitSandbox(false);
+    const init = run(["init", "--cwd", repo.cwd, "--project-id", "acme/widgets", "--format", "json"], repo.cwd);
+    expect(init.status, init.stderr || init.stdout).toBe(0);
+    repo.write(".seg/budgets.yaml", `schema_version: seg_budgets_v1
+scope_drift_alert:
+  max_production_net_additions: 1
+`);
+    repo.write("src/core/good.ts", "export const good = true;\n");
+    const base = repo.commitAll("initialized base");
+    repo.write("src/app/bad.ts", "export const bad = 2;\nexport const extra = bad + 1;\n");
+    const head = repo.commitAll("scope drift");
+    expect(head).not.toBe(base);
+
+    const report = checkViolation(repo, base);
+    const config = readTrustedConfig(repo.cwd, base);
+    expect(config.review.comment?.include_shadow_preview).toBe(true);
+    const templateRoot = report.root_causes[0];
+    const templateFinding = report.findings.find(
+      (finding: any) => finding.folded_into_root_cause_id === templateRoot.root_cause_id,
+    );
+    expect(templateRoot).toBeDefined();
+    expect(templateFinding).toBeDefined();
+
+    const roots = Array.from({ length: 4 }, (_, index) => ({
+      ...templateRoot,
+      root_cause_id: `RC-TRIAL-${index}`,
+      title: `trial root ${index}`,
+      symptom_finding_ids: [`F-TRIAL-${index}`],
+    }));
+    const findings = Array.from({ length: 4 }, (_, index) => ({
+      ...templateFinding,
+      finding_id: `F-TRIAL-${index}`,
+      fingerprint: `fingerprint-trial-${index}`,
+      folded_into_root_cause_id: `RC-TRIAL-${index}`,
+    }));
+    const projection = projectReviewComment({ ...report, root_causes: roots, findings }, 3, {
+      includeShadowPreview: config.review.comment?.include_shadow_preview,
+      previewRuleIds: config.review.comment?.preview_rule_ids,
+    });
+
+    expect(projection.presentation_mode).toBe("trial");
+    expect(projection.root_causes).toHaveLength(3);
+    expect(projection.trial_root_cause_ids).toHaveLength(3);
+    expect(projection.omitted_root_causes.filter((cause) => cause.reason === "comment_limit")).toHaveLength(1);
+    expect(projection.markdown).toContain("试用预览/未正式晋升");
   });
 
   it("uses the init-generated trusted preview switch and honors preview_rule_ids", () => {
@@ -175,7 +233,19 @@ disabled_rules:
   - rule_id: "${ruleId}"
     reason: duplicate
 `, "duplicate_rule_id"],
-  ])("rejects unknown or duplicate rule policy", (reviewConfig, code) => {
+    [`schema_version: seg_review_v1
+disabled_rules:
+  - rule_id: "${ruleId}"
+    reason: "   "
+`, "invalid_review_policy"],
+    [`schema_version: seg_review_v1
+comment: [unterminated
+`, "invalid_config_yaml"],
+    [`schema_version: seg_review_v1
+comment:
+  preview_rule_ids: []
+`, "invalid_config_schema"],
+  ])("rejects invalid review policy with its input error code", (reviewConfig, code) => {
     const { repo, base } = violationRepo(reviewConfig);
     const result = run([
       "check", "--cwd", repo.cwd, "--target", "head",
@@ -186,5 +256,28 @@ disabled_rules:
     const report = JSON.parse(result.stdout);
     expect(report.analysis_status).toBe("input_error");
     expect(JSON.stringify(report)).toContain(code);
+  });
+
+  it("fails closed when an existing review tree entry points to an unreadable blob", () => {
+    const { repo, base } = violationRepo(`schema_version: seg_review_v1
+comment:
+  include_shadow_preview: true
+`);
+    const entry = git(repo.cwd, ["ls-tree", base, ".seg/review.yaml"]);
+    const oid = entry.match(/blob ([0-9a-f]{40,64})/)?.[1];
+    expect(oid).toBeDefined();
+    const objectsDir = resolve(repo.cwd, git(repo.cwd, ["rev-parse", "--git-path", "objects"]));
+    rmSync(join(objectsDir, oid!.slice(0, 2), oid!.slice(2)));
+
+    const result = run([
+      "check", "--cwd", repo.cwd, "--target", "head",
+      "--config-base", base, "--base-oid", base, "--format", "json", "--strict-self-check",
+    ], repo.cwd);
+
+    expect(result.status).not.toBe(0);
+    const report = JSON.parse(result.stdout);
+    expect(report.analysis_status).toBe("input_error");
+    expect(JSON.stringify(report)).toContain("invalid_config_yaml");
+    expect(JSON.stringify(report)).toContain(".seg/review.yaml");
   });
 });
