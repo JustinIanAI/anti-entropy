@@ -32,6 +32,7 @@ describe("T23A-5 GitHub PR artifact workflow", () => {
     expect(upload.with.path).toContain("report.json");
     expect(upload.with.path).toContain("report.md");
     expect(upload.with.path).toContain("stderr.log");
+    expect(upload.with["include-hidden-files"]).toBe(true);
 
     const serialized = JSON.stringify(workflow);
     expect(serialized).not.toMatch(/pull-requests"\s*:\s*"write|issues"\s*:\s*"write/);
