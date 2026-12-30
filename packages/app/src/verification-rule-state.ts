@@ -20,6 +20,15 @@ export function createVerificationRuleState(
   } catch {
     throw new InputError("rule_override_read_error", `cannot read rule overrides for ${cwd}`);
   }
+  const trustedDisabled = Object.fromEntries((input.config.review.disabled_rules ?? []).map((entry) => [
+    entry.rule_id,
+    {
+      enabled: false,
+      lifecycle: "shadow" as const,
+      reason: `trusted_review_policy: ${entry.reason}`,
+    },
+  ]));
+  ruleOverrides = { ...ruleOverrides, ...trustedDisabled };
   const ruleVersions = Object.fromEntries(RULES.map((rule) => [rule.id, rule.version]));
   const cacheKey = createVerificationCacheKey({
     ...input, ruleVersions, detectorVersions: DETECTOR_VERSIONS, ruleOverrides,

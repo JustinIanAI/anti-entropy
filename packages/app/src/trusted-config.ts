@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import formatsPlugin from "ajv-formats";
 import { parse } from "yaml";
+import { RULES } from "@seg/core";
 import {
   isValidOid,
   readGitBlob,
@@ -47,10 +48,21 @@ export interface BudgetsConfig {
   [key: string]: unknown;
 }
 
+export interface ReviewPolicyConfig {
+  schema_version: "seg_review_v1";
+  comment?: {
+    include_shadow_preview?: boolean;
+    preview_rule_ids?: string[];
+  };
+  disabled_rules?: Array<{ rule_id: string; reason: string }>;
+}
+
 export interface TrustedConfig {
   architecture: ArchitectureConfig;
   capabilities: CapabilitiesConfig;
   budgets: BudgetsConfig;
+  review: ReviewPolicyConfig;
+  optional_missing: Array<"capabilities" | "budgets">;
 }
 
 export class TrustedConfigError extends Error {
@@ -68,6 +80,7 @@ const FILES = {
   architecture: { file: "architecture.yaml", version: "seg_architecture_v1" },
   capabilities: { file: "capabilities.yaml", version: "seg_capabilities_v1" },
   budgets: { file: "budgets.yaml", version: "seg_budgets_v1" },
+  review: { file: "review.yaml", version: "seg_review_v1" },
 } as const;
 
 const validators = new Map<keyof typeof FILES, ValidateFunction>();
@@ -100,15 +113,20 @@ function readOne(
   cwd: string,
   oid: string,
   name: keyof typeof FILES,
-): ArchitectureConfig | CapabilitiesConfig | BudgetsConfig {
+  optional = false,
+): ArchitectureConfig | CapabilitiesConfig | BudgetsConfig | ReviewPolicyConfig | undefined {
   const { file, version } = FILES[name];
   const path = `.seg/${file}`;
   const entry = readTreeEntry(cwd, oid, path);
   if (entry?.mode === "120000") {
     throw new TrustedConfigError("symlink_escape", `symlink_escape: ${path}`);
   }
-  if (!entry || entry.type !== "blob") {
+  if (!entry) {
+    if (optional) return undefined;
     throw new TrustedConfigError("missing_config", `missing or unreadable ${path}`, path);
+  }
+  if (entry.type !== "blob") {
+    throw new TrustedConfigError("invalid_config", `${path}: expected a YAML blob`);
   }
 
   let document: unknown;
@@ -138,7 +156,32 @@ function readOne(
       `${path}: ${ajvErrors(validate)}`,
     );
   }
-  return document as ArchitectureConfig | CapabilitiesConfig | BudgetsConfig;
+  const policy = document as ArchitectureConfig | CapabilitiesConfig | BudgetsConfig | ReviewPolicyConfig;
+  if (name === "review") validateReviewPolicy(policy as ReviewPolicyConfig, path);
+  return policy;
+}
+
+function validateReviewPolicy(policy: ReviewPolicyConfig, path: string): void {
+  const known = new Set(RULES.map((rule) => rule.id));
+  const previewIds = policy.comment?.preview_rule_ids ?? [];
+  for (const ruleId of previewIds) {
+    if (!known.has(ruleId)) {
+      throw new TrustedConfigError("unknown_rule", `${path}: unknown preview rule_id: ${ruleId}`);
+    }
+  }
+  const seen = new Set<string>();
+  for (const disabled of policy.disabled_rules ?? []) {
+    if (!known.has(disabled.rule_id)) {
+      throw new TrustedConfigError("unknown_rule", `${path}: unknown disabled rule_id: ${disabled.rule_id}`);
+    }
+    if (!disabled.reason.trim()) {
+      throw new TrustedConfigError("invalid_review_policy", `${path}: disabled reason must not be empty`);
+    }
+    if (seen.has(disabled.rule_id)) {
+      throw new TrustedConfigError("duplicate_rule_id", `${path}: duplicate disabled rule_id: ${disabled.rule_id}`);
+    }
+    seen.add(disabled.rule_id);
+  }
 }
 
 function ajvErrors(validate: ValidateFunction): string {
@@ -157,9 +200,18 @@ export function readTrustedConfig(cwd: string, configBaseOid: string): TrustedCo
     throw new TrustedConfigError("symlink_escape", "symlink_escape: .seg");
   }
 
+  const capabilities = readOne(cwd, oid, "capabilities", true) as CapabilitiesConfig | undefined;
+  const budgets = readOne(cwd, oid, "budgets", true) as BudgetsConfig | undefined;
+  const review = readOne(cwd, oid, "review", true) as ReviewPolicyConfig | undefined;
+  const optionalMissing: Array<"capabilities" | "budgets"> = [];
+  if (!capabilities) optionalMissing.push("capabilities");
+  if (!budgets) optionalMissing.push("budgets");
+
   return {
     architecture: readOne(cwd, oid, "architecture") as ArchitectureConfig,
-    capabilities: readOne(cwd, oid, "capabilities") as CapabilitiesConfig,
-    budgets: readOne(cwd, oid, "budgets") as BudgetsConfig,
+    capabilities: capabilities ?? { schema_version: "seg_capabilities_v1", capabilities: [] },
+    budgets: budgets ?? { schema_version: "seg_budgets_v1" },
+    review: review ?? { schema_version: "seg_review_v1" },
+    optional_missing: optionalMissing,
   };
 }

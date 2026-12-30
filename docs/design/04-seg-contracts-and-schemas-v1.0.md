@@ -88,6 +88,8 @@ upstream_catalogs:
     snapshot_path: ".seg/upstreams/core-capabilities.json"
 ```
 
+`layers: []` 是合法的最小初始声明，表示尚未配置架构层；分析必须产生 `architecture_layers_not_declared`，不得把它解释为“所有代码同层且架构健康”。每个已声明层的 `id` 与 `paths` 仍为必填。
+
 ### 1.2 `.seg/capabilities.yaml`（单一权威能力、在途底座与下游 Polyfill，`seg_capabilities_v1`）
 
 ```yaml
@@ -177,6 +179,24 @@ module_ratchet:
       max_functions: 42
 ```
 
+### 1.4 `.seg/review.yaml`（可信评论可见性与仓库内收紧策略，`seg_review_v1`）
+
+```yaml
+schema_version: "seg_review_v1"
+comment:
+  include_shadow_preview: false       # init 生成的首次试用配置为 true；不是规则晋升
+  # preview_rule_ids: ["example.rule"] # 可选；省略表示全部 shadow，提供时至少一个有效 ID
+disabled_rules:                       # 可选；只能禁用/收紧，不能在仓库内自我晋升
+  - rule_id: "example.rule"
+    reason: "known false positive in this repository"
+```
+
+该文件与其他 `.seg/**` 配置一样只从 `config_base_oid` 读取；PR 默认使用 `pull.base_oid`。未提供文件时等价于 `include_shadow_preview: false` 且无额外禁用规则。`--trial` 仅对本次 review 强制开启 shadow 预览，不写回配置、不改变 `rule_lifecycle`、不产生晋升收据；trusted `disabled_rules` 与本地 override 合并时始终优先，本地状态不能重新启用已被基线禁用的规则。
+
+`review-lens` 的 `review_comment` 投影使用下方协议 schema 的 `#/$defs/reviewCommentProjection`。`presentation_mode` 为 `advisory_only | trial`，`trial_root_cause_ids` 列出本次包含试用 shadow finding 的根因；被 `preview_rule_ids` 排除且没有正式 advisory finding 的根因以 `rule_not_in_preview` 记入 `omitted_root_causes`，不得把“评论为空”解释为 clean。
+
+CI 报告直接持久化 `review-lens --format json` 的完整信封，并可从同一份 JSON 的 `review_comment.markdown` 生成 Markdown；stderr 单独保存，不另造报告 schema、不重新运行第二次分析。示例 workflow 只上传这些产物，不申请评论写权限或自动回写 PR。
+
 ---
 
 ## 2. 统一机器协议 JSON Schema（V1.0 · 单一可执行权威源）
@@ -209,6 +229,30 @@ module_ratchet:
     { "$ref": "#/$defs/seg_rule_feedback_v1" }
   ],
   "$defs": {
+    "reviewCommentProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["root_causes", "omitted_root_cause_ids", "omitted_root_causes", "markdown"],
+      "properties": {
+        "root_causes": { "type": "array", "items": { "$ref": "#/$defs/rootCauseNode" } },
+        "omitted_root_cause_ids": { "type": "array", "items": { "type": "string" } },
+        "omitted_root_causes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["root_cause_id", "reason"],
+            "properties": {
+              "root_cause_id": { "type": "string" },
+              "reason": { "enum": ["rule_not_advisory", "rule_not_in_preview", "comment_limit"] }
+            }
+          }
+        },
+        "presentation_mode": { "enum": ["advisory_only", "trial"] },
+        "trial_root_cause_ids": { "type": "array", "items": { "type": "string" } },
+        "markdown": { "type": "string" }
+      }
+    },
     "nonEmptyString": { "type": "string", "minLength": 1 },
     "uniqueStringList": {
       "type": "array",
@@ -1044,15 +1088,15 @@ module_ratchet:
 ```json
 {
   "schema_version": "seg_upstream_catalog_v1",
-  "namespace": "loopx-core",
-  "source_repository": "loopx-project/loopx",
+  "namespace": "example-core",
+  "source_repository": "example-project/core",
   "exported_at_revision": "45ceeb687c",
   "capabilities": [
     {
       "capability_id": "anti-entropy-governance",
       "status": "active",
-      "entry_protocols": ["loopx_anti_entropy_receipt_v0"],
-      "cli_entrypoints": ["loopx anti-entropy inspect", "loopx anti-entropy verify"],
+      "entry_protocols": ["example_anti_entropy_receipt_v0"],
+      "cli_entrypoints": ["example anti-entropy inspect", "example anti-entropy verify"],
       "summary": "Deterministic AST delete-first retirement and ghost-code hygiene oracle"
     }
   ]

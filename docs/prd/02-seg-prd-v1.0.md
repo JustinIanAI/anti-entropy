@@ -49,12 +49,12 @@ SEG 可在**未接入 LoopX / Workflow、零大模型 API Key、离线断网**�
 
 | 编号 | 优先级与能力 | 可独立核验的完成条件 | 对应验收集 |
 |---|---|---|---|
-| **G1** | **P0 三元组不可变快照与输入自卫** | 分离策略基线（`config_base_oid`）、差异起点（`diff_base_oid`）与目标快照（远端 PR `head_oid`、`staged` 或 `worktree` 内容树）；无损处理 `-z -M` 重命名；同 PR 改 `.seg/` 当次不自生效；**缺可信基线、未知 `schema_version` 或 symlink 逃逸时内部严格 Fail-Closed 标记 `analysis_status: "input_error"`（绝不伪造 `CLEAN` 结论），同时 CLI 外层对业务流水线保持旁路 `Exit 0` 不阻断业务 PR** | `Q1` |
+| **G1** | **P0 三元组不可变快照与输入自卫** | 分离策略基线（`config_base_oid`）、差异起点（`diff_base_oid`）与目标快照（远端 PR `head_oid`、`staged` 或 `worktree` 内容树）；无损处理 `-z -M` 重命名；同 PR 改 `.seg/` 当次不自生效；本地默认 `HEAD`、PR 默认 `pull.base_oid`，无法解析所需基线、未知 `schema_version`、PR 对象/API 绑定不一致或 symlink 逃逸时内部严格 Fail-Closed 标记 `analysis_status: "input_error"`（绝不伪造 `CLEAN` 结论），同时 CLI 外层对业务流水线保持旁路 `Exit 0` 不阻断业务 PR | `Q1` |
 | **G2** | **P0 Shift-Left 形式化预检与队列地图** | 写代码前（无 diff 时）将拟议意图代入关系图求解唯一权威、必经适配器路径与在途底座冲突（`< 200 ms` 吐出非阻塞路标）；统一索引远端 Open PR 与本机活跃 Worktree（同 head 去重，绑定 `as_of` 时间截断与 `coverage`） | `Q2`、`Q3` |
 | **G3** | **P0 自顶向下 `VerifyTree` 与顶层根因折叠** | 按 `L0 架构与队列拓扑 → L1 模块边界与契约对称 → L2 AST 克隆/符号/死链叶子` 静态 DAG 剪枝执行；将同一架构成因下的多条底层症状折叠为 `root_causes[]`，输出最小反例路径；灰区切片输出 `ambiguous_obligations[]`（`<= 10 KB`）供调用方 Agent 兜底并经 `CitationVerifier` 反查 | `Q2`、`Q3`、`Q4` |
 | **G4** | **P0 形式化图不变量、覆盖分母与文档零死链** | 纯 TS 关系图求解器验证分层无环、禁止旁路（防 `#245` `sh('gh',...)` 与 `#83/#124/#136` 单路径绕过）、差分违规单调不增、扫描分母完备（防 `#62→#131` 漏扫 `bin/`）、跨端枚举与契约对称（防 `#12359` 自读写不对称）；机械反查文档/README/CLI 死链（承接 HeyDeer 19.6% 漂移）与运行态/凭据污染预警 | `Q4` |
 | **G5** | **P0 目标偏离/扩围预警与只读解决方案蓝图** | 五维分桶计量 + 公共底座抽取豁免（保护 `#11639`）；对 `agent-lark-ui #56` 类严重扩围/超预算产出高优顶层预警；每条顶层根因必须附带**只读 `remediation_blueprint`（目标归属、分步收敛思路、`preserve[]` 独立修复保护清单、形式化验收断言）**与商业化 `commercial_playbook_slot` | `Q5` |
-| **G6** | **P0 极简插件封装与单规则信噪比治理** | 零 MCP；CLI + 3 个 `<= 400 B` 超薄 Skill（宿主常驻描述 `~300 B`）+ Git Hooks / Code Review 调用接口开箱即用；静态暖增量 P95 `<= 500 ms`（其中形式化图求解 `<= 50 ms`）；工作树 `0` 污染；单规则误报推翻率 `> 15%` 自动降级回静默 `shadow` | `Q6` |
+| **G6** | **P0 极简插件封装与单规则信噪比治理** | 零 MCP；`seg init` 生成最小可信配置，CLI + 3 个 `<= 400 B` 超薄 Skill（宿主常驻描述 `~300 B`）+ Git Hooks / Code Review / CI JSON、Markdown、stderr 产物接口开箱即用；静态暖增量 P95 `<= 500 ms`（其中形式化图求解 `<= 50 ms`）；工作树 `0` 污染；单规则误报推翻率 `> 15%` 自动降级回静默 `shadow` | `Q6` |
 
 ---
 
@@ -80,7 +80,7 @@ SEG 将 12 类熵增显式映射到 **三层因果树**，确保底层症状始�
 | **`advisory_review`（Code Review 评论融合）** | 供 Code Review Agent / PR 流水线调用，仅输出经折叠的高置信**顶层根因 + 解决方案蓝图**至 PR 评论区（默认 `<= 3` 条顶层根因，拒绝刷屏） | 恒为 `0` | 经 [07 评测规范](../plans/07-benchmark-and-promotion-v1.0.md) 验证达标的成熟规则 |
 | **`convergence_digest`（阈值聚合收敛单）** | 同一顶层根因跨多笔业务 PR 累计触发达阈值（如 `>= 2` 笔同模板克隆）时，生成独立「架构收敛方案单」推送 Tech Lead | 恒为 `0` | 跨 PR 队列与存量架构收敛治理 |
 
-> 注：调试或引擎自测时可通过显式参数 `--strict-self-check` 返回内部诊断状态码，但面向业务仓库 Git Hooks 与业务 CI 默认恒为旁路 `Exit 0`。
+> 注：调试或引擎自测时可通过显式参数 `--strict-self-check` 返回内部诊断状态码，但面向业务仓库 Git Hooks 与业务 CI 默认恒为旁路 `Exit 0`。`--trial` 只显式展开本次 shadow 预览，不改变规则生命周期或产生晋升收据；CI 示例只上传 JSON、Markdown 与 stderr，不自动回写 PR 评论。
 
 ### 5.2 只读解决方案蓝图与商业化扩展契约
 

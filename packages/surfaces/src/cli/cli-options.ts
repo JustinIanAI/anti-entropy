@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 export const USAGE = `seg <command> [options]
 
 Commands:
+  init [--cwd <dir>] [--project-id <owner/name>] [--format json|markdown]
   check [--target worktree|staged|head] [--base-oid <oid>] [--target-oid <oid>] [--level-b|--lang-level-b]
   preflight --intent <text> [--paths <a,b>] [--queue <queue.json>] [--as-of <RFC3339>]
   review-lens --pr <N> [--input <report.json|->] [--repo <owner/name>] [--format json|markdown-comment]
@@ -58,18 +59,18 @@ export function parseCliOptions(argv: string[]) {
       worktrees: { type: "boolean", default: false },
       "github-api": { type: "string" },
       "github-token": { type: "string" },
-      "native-receipt": { type: "string" },
-      "receipt-diff-hash": { type: "string" },
       goal: { type: "string" },
       intent: { type: "string" },
       paths: { type: "string" },
       repo: { type: "string" },
       pr: { type: "string" },
       cwd: { type: "string" },
+      "project-id": { type: "string" },
       host: { type: "string" },
       "with-git-hooks": { type: "boolean", default: false },
       "strict-self-check": { type: "boolean", default: false },
       strict: { type: "boolean", default: false },
+      trial: { type: "boolean", default: false },
       "level-b": { type: "boolean", default: false },
       "lang-level-b": { type: "boolean", default: false },
       help: { type: "boolean", default: false },

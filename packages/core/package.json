@@ -1,27 +1,37 @@
 {
   "name": "@seg/core",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.22"
+  },
   "exports": {
     ".": {
-      "types": "./src/index.ts",
+      "types": "./dist/index.d.ts",
       "development": "./src/index.ts",
       "default": "./dist/index.js"
     },
     "./serialization": {
-      "types": "./src/contracts/serialization.ts",
+      "types": "./dist/contracts/serialization.d.ts",
       "development": "./src/contracts/serialization.ts",
       "default": "./dist/contracts/serialization.js"
     },
     "./architecture-paths": {
-      "types": "./src/architecture/paths.ts",
+      "types": "./dist/architecture/paths.d.ts",
       "development": "./src/architecture/paths.ts",
       "default": "./dist/architecture/paths.js"
     }
   },
   "scripts": {
     "build": "tsc -b",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "tsc -b --pretty false",
+    "prepack": "npm run build"
   }
 }

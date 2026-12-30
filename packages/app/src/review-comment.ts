@@ -1,9 +1,19 @@
 import type { EvaluationReport, EvidenceAnchor, RootCause } from "@seg/core";
 
+export interface ReviewCommentOptions {
+  includeShadowPreview?: boolean;
+  previewRuleIds?: readonly string[];
+}
+
 export interface ReviewCommentProjection {
   root_causes: RootCause[];
   omitted_root_cause_ids: string[];
-  omitted_root_causes: Array<{ root_cause_id: string; reason: "rule_not_advisory" | "comment_limit" }>;
+  omitted_root_causes: Array<{
+    root_cause_id: string;
+    reason: "rule_not_advisory" | "rule_not_in_preview" | "comment_limit";
+  }>;
+  presentation_mode: "advisory_only" | "trial";
+  trial_root_cause_ids: string[];
   markdown: string;
 }
 
@@ -40,26 +50,44 @@ function renderEvidence(lines: string[], evidence: EvidenceAnchor[]): void {
 export function projectReviewComment(
   report: EvaluationReport,
   max = 3,
+  options: ReviewCommentOptions = {},
 ): ReviewCommentProjection {
   const limit = Math.max(0, Math.floor(max));
+  const includeShadowPreview = options.includeShadowPreview === true;
+  const previewRuleIds = options.previewRuleIds ? new Set(options.previewRuleIds) : null;
+  const findingById = new Map(report.findings.map((finding) => [finding.finding_id, finding]));
   const ordered = report.root_causes
     .map((cause, index) => ({ cause, index }))
     .sort((left, right) =>
       SEVERITY_ORDER[left.cause.severity] - SEVERITY_ORDER[right.cause.severity]
       || left.index - right.index)
-    .map(({ cause }) => cause);
-  const advisory = ordered.filter((cause) => {
-    const findingIds = new Set(cause.symptom_finding_ids);
-    return report.findings.some((finding) =>
-      findingIds.has(finding.finding_id) && finding.rule_lifecycle === "advisory_review");
-  });
-  const selected = advisory.slice(0, limit);
-  const selectedIds = new Set(selected.map((cause) => cause.root_cause_id));
+    .map(({ cause }) => {
+      const findings = cause.symptom_finding_ids.flatMap((id) => {
+        const finding = findingById.get(id);
+        return finding ? [finding] : [];
+      });
+      const advisory = findings.some((finding) => finding.rule_lifecycle === "advisory_review");
+      const shadow = findings.filter((finding) => finding.rule_lifecycle === "shadow");
+      const trial = includeShadowPreview && shadow.some((finding) =>
+        !previewRuleIds || previewRuleIds.has(finding.rule_id));
+      return {
+        cause,
+        advisory,
+        trial,
+        hasFilteredShadow: includeShadowPreview && previewRuleIds !== null && shadow.length > 0,
+        eligible: advisory || trial,
+      };
+    });
+  const selected = ordered.filter((item) => item.eligible).slice(0, limit);
+  const selectedIds = new Set(selected.map((item) => item.cause.root_cause_id));
   const omittedDetails = ordered
-    .filter((cause) => !selectedIds.has(cause.root_cause_id))
-    .map((cause) => ({
-      root_cause_id: cause.root_cause_id,
-      reason: (advisory.includes(cause) ? "comment_limit" : "rule_not_advisory") as "comment_limit" | "rule_not_advisory",
+    .filter((item) => !selectedIds.has(item.cause.root_cause_id))
+    .map((item) => ({
+      root_cause_id: item.cause.root_cause_id,
+      reason: (item.eligible
+        ? "comment_limit"
+        : item.hasFilteredShadow ? "rule_not_in_preview" : "rule_not_advisory") as
+        "comment_limit" | "rule_not_in_preview" | "rule_not_advisory",
     }));
   const omitted = omittedDetails.map((item) => item.root_cause_id);
   const lines = [
@@ -69,11 +97,12 @@ export function projectReviewComment(
     "",
   ];
   const associatedGrayIds = new Set<string>();
-  for (const [index, cause] of selected.entries()) {
+  for (const [index, item] of selected.entries()) {
+    const cause = item.cause;
     const blueprint = cause.remediation_blueprint;
     const evidence = evidenceFor(cause, report);
     const grayQuestions = grayQuestionsFor(cause, evidence, report);
-    lines.push(`${index + 1}. **${cause.severity} · ${cause.title}** (\`${cause.root_cause_id}\`)`);
+    lines.push(`${index + 1}. **${cause.severity} · ${cause.title}** (\`${cause.root_cause_id}\`)${item.trial ? " **[试用预览/未正式晋升]**" : ""}`);
     lines.push(`   - 收敛目标：\`${blueprint.canonical_target}\``);
     lines.push(`   - 策略：${blueprint.strategy_summary}`);
     lines.push("   - 蓝图步骤：");
@@ -99,10 +128,13 @@ export function projectReviewComment(
     }
   }
   if (selected.length === 0) {
-    const gaps = [...report.missing, ...report.data_completeness.not_measured];
     lines.push("**no blocking findings**：当前投影未选择顶层根因，但这**不等于 clean**。");
-    lines.push(`开放 PR 队列完整性：\`${report.data_completeness.open_pr_queue}\``);
-    lines.push(`数据缺口：${gaps.length > 0 ? gaps.map((item) => `\`${item}\``).join("；") : "未登记显式缺口，仍需结合完整 JSON 判断"}`);
+  }
+  const gaps = [...report.missing, ...report.data_completeness.not_measured];
+  lines.push("");
+  lines.push(`开放 PR 队列完整性：\`${report.data_completeness.open_pr_queue}\``);
+  lines.push(`数据缺口：${gaps.length > 0 ? gaps.map((item) => `\`${item}\``).join("；") : "未登记显式缺口，仍需结合完整 JSON 判断"}`);
+  if (selected.length === 0) {
     lines.push("完整 findings 与 evidence 仍保留在 JSON 报告中。");
   }
   if (omitted.length > 0) {
@@ -111,9 +143,11 @@ export function projectReviewComment(
     lines.push("完整 findings、evidence 与根因仍保留在 JSON 报告中。");
   }
   return {
-    root_causes: structuredClone(selected),
+    root_causes: structuredClone(selected.map((item) => item.cause)),
     omitted_root_cause_ids: omitted,
     omitted_root_causes: omittedDetails,
+    presentation_mode: includeShadowPreview ? "trial" : "advisory_only",
+    trial_root_cause_ids: selected.filter((item) => item.trial).map((item) => item.cause.root_cause_id),
     markdown: lines.join("\n"),
   };
 }

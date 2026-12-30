@@ -43,3 +43,22 @@ docs/
     ├── 06-seg-implementation-plan-v1.0.md               # 06 双主线实施计划 (L3)
     └── 07-benchmark-and-promotion-v1.0.md               # 07 评测与准入规范 (L3)
 ```
+
+---
+
+## 3. 最小接入与 PR 报告产物
+
+`@seg/surfaces@0.1.0` 正式发布后，可在目标仓库执行：
+
+```bash
+npm install --save-dev @seg/surfaces@0.1.0
+npx seg init
+git add .seg && git commit -m "chore: initialize SEG"
+npx seg check --target worktree --format json
+```
+
+`seg init` 生成最小 `architecture.yaml` 与 `review.yaml`。其中 `layers: []` 表示尚未声明架构层，分析会显式标记 `architecture_layers_not_declared`，不代表架构完整或检查通过。本地 `check` 未传 `--config-base` 时默认使用 `HEAD`；可信 `.seg/**` 仍只从该 Git tree 读取，未提交修改不会当次生效。
+
+远端 PR 使用固定的 `pull.base_oid` / `pull.head_oid`，不要求本地 `HEAD` 等于 PR head，也不要求工作树干净。对象不足时会在系统临时 bare 仓中补取，原仓 refs、`FETCH_HEAD`、对象和工作树保持不变。
+
+CI 可参考 [PR 报告产物 workflow](../examples/ci/github/pr-review.yml)：仅申请 `contents: read` 与 `pull-requests: read`，上传同次分析生成的 `report.json`、存在时的 `report.md` 以及 `stderr.log`，不自动回写 PR 评论，也不把业务分析状态变成合入门禁。需要让内部输入/自检错误返回非零时，显式使用 `--strict-self-check`。

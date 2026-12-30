@@ -28,6 +28,7 @@ import { cacheSafeReport, withLiveCompleteness } from "./volatile-completeness.j
 
 export interface VerifySnapshotRequest {
   cwd: string;
+  objectCwd?: string;
   snapshot: SnapshotBinding;
   config: TrustedConfig;
   targetOid: string;
@@ -79,11 +80,12 @@ function isCachedReport(value: unknown): value is EvaluationReport {
 
 export async function verifySnapshot(request: VerifySnapshotRequest): Promise<EvaluationReport> {
   const { snapshot, config, targetOid } = request;
+  const cwd = request.objectCwd ?? request.cwd;
   let reasoning = request.reasoning;
   if (reasoning?.commits === undefined && snapshot.diff_base_oid) {
     try {
       const commits = Number.parseInt(
-        runGit(request.cwd, ["rev-list", "--count", `${snapshot.diff_base_oid}..${targetOid}`]),
+        runGit(cwd, ["rev-list", "--count", `${snapshot.diff_base_oid}..${targetOid}`]),
         10,
       );
       if (Number.isFinite(commits)) reasoning = { ...reasoning, commits };
@@ -164,7 +166,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
         diff = request.detectors?.diff
           ? request.detectors.diff()
           : analyzeDiff({
-              cwd: request.cwd,
+              cwd,
               diffBaseOid: snapshot.diff_base_oid!,
               targetOid,
               config,
@@ -178,7 +180,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
 
     if (node.id === "l1_governance") {
       l1 = analyzeL1Governance({
-        cwd: request.cwd,
+        cwd,
         targetOid,
         diffBaseOid: snapshot.diff_base_oid!,
         config,
@@ -186,7 +188,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
         retiredPaths: request.retiredPaths,
       });
       levelB = await analyzeLevelBGovernance({
-        cwd: request.cwd,
+        cwd,
         targetOid,
         config,
         enabled: request.levelB === true,
@@ -205,7 +207,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
 
     if (node.id === "ast_level_a") {
       ast = await analyzeAstQuality({
-        cwd: request.cwd,
+        cwd,
         targetOid,
         diffBaseOid: snapshot.diff_base_oid!,
         config,
@@ -225,7 +227,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       architecture = request.detectors?.architecture
         ? request.detectors.architecture()
         : analyzeArchitecture({
-            cwd: request.cwd,
+            cwd,
             targetOid,
             config,
             pathAliases: request.pathAliases,
@@ -261,6 +263,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       ...(levelB?.not_measured ?? []),
       ...(ast?.not_measured ?? []),
       ...cacheIssues,
+      ...(config.optional_missing.includes("capabilities") ? ["capabilities_catalog"] : []),
       ...extraIssues,
     ],
     capturedAt: request.capturedAt,

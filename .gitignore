@@ -1,6 +1,9 @@
 .DS_Store
+.trae/
 node_modules/
 dist/
+packages/app/schemas/
+packages/surfaces/skills/
 coverage/
 *.tsbuildinfo
 *.log

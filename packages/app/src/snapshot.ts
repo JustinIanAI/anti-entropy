@@ -82,26 +82,25 @@ function resolveExpected(cwd: string, oid: string | undefined): string | null {
 }
 
 export function inspectSnapshot(request: SnapshotRequest): SnapshotResult {
-  const { cwd } = request;
+  const { cwd: requestCwd } = request;
+  const cwd = request.objectCwd ?? requestCwd;
   const targetKind = request.targetKind ?? "commit";
-  const repository = normalizeRepository(request.repository, cwd);
+  const repository = normalizeRepository(request.repository, requestCwd);
   const problems: SnapshotProblem[] = [];
   const missing = new Set<string>();
 
   let configBaseOid: string | null = null;
-  if (!request.configBaseOid) {
+  const configRevision = request.configBaseOid ?? "HEAD";
+  try {
+    configBaseOid = resolveCommitOid(cwd, configRevision);
+  } catch {
     missing.add("config_base_oid");
-    problems.push({ code: "missing_config_base_oid", message: "config_base_oid is required" });
-  } else {
-    try {
-      configBaseOid = resolveCommitOid(cwd, request.configBaseOid);
-    } catch {
-      missing.add("config_base_oid");
-      problems.push({
-        code: "unresolved_config_base_oid",
-        message: `cannot resolve config_base_oid: ${request.configBaseOid}`,
-      });
-    }
+    problems.push({
+      code: "unresolved_config_base_oid",
+      message: request.configBaseOid
+        ? `cannot resolve config_base_oid: ${request.configBaseOid}`
+        : "cannot resolve default config_base_oid HEAD; create an initial commit and commit .seg before running SEG",
+    });
   }
 
   let config: TrustedConfig | undefined;
@@ -119,7 +118,7 @@ export function inspectSnapshot(request: SnapshotRequest): SnapshotResult {
   }
 
   let baseTip: string | null = null;
-  const baseRevision = request.baseOid ?? request.configBaseOid;
+  const baseRevision = request.baseOid ?? request.configBaseOid ?? "HEAD";
   if (!baseRevision) {
     missing.add("diff_base_oid");
     problems.push({ code: "missing_diff_base_oid", message: "baseOid is required for merge-base" });
@@ -192,22 +191,6 @@ export function inspectSnapshot(request: SnapshotRequest): SnapshotResult {
       problems.push({
         code: "head_binding_mismatch",
         message: `remote PR head ${request.remotePrHeadOid} does not match ${actual ?? "unresolved target"}`,
-      });
-    }
-  }
-
-  if (targetKind === "remote_pr_head") {
-    try {
-      if (runGit(cwd, ["status", "--porcelain"]).length > 0) {
-        problems.push({
-          code: "dirty_worktree_for_remote",
-          message: "remote_pr_head requires a clean local worktree; commit or stash local changes",
-        });
-      }
-    } catch {
-      problems.push({
-        code: "dirty_worktree_for_remote",
-        message: "cannot verify that the local worktree is clean for remote_pr_head",
       });
     }
   }

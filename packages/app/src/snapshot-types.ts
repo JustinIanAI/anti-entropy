@@ -5,6 +5,7 @@ export type SnapshotTargetKind = "commit" | "staged" | "worktree" | "remote_pr_h
 
 export interface SnapshotRequest {
   cwd: string;
+  objectCwd?: string;
   repository?: string;
   configBaseOid?: string;
   baseOid?: string;
