@@ -82,9 +82,9 @@
 - [x] T22 高频现象指纹与只读 Playbook 目录
   - 验证：400/400 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；14 个通用条目显式覆盖 24 条规则，未知现象稳定回退；跨 PR/不同 target 指纹一致，preserve 合并且槽位符合协议；`playbook list/show` 构建后 CLI 通过，无网络、改码或样本私密数据
   - 状态：✅
-- [ ] T23A-1 `seg init`、可选 capabilities/budgets 与默认 HEAD 配置基线
-  - 验证：待 strict TDD、聚焦回归和独立 entropy-reviewer PROCEED
-  - 状态：⏳
+- [x] T23A-1 `seg init`、可选 capabilities/budgets 与默认 HEAD 配置基线
+  - 验证：strict TDD 覆盖 init/空层/可选配置/HEAD/symlink；独立全量 453 passed、6 skipped，typecheck/schema/arch 通过；复审范围 `3da95fcc9a2896a7a20560ec6a55ac09f5d53cad...7da268aadc6acfd129f61a8025690d3fd3d986bf`，结论 PROCEED
+  - 状态：✅
 - [ ] T23A-2 试用预览与仓库内限制性 review 策略
   - 验证：待 strict TDD、契约/缓存/PR base 回归和独立 entropy-reviewer PROCEED
   - 状态：⏳
