@@ -103,7 +103,7 @@ export function ensurePullRequestObjects(
   } catch {
     throw new PullRequestObjectError(
       "pr_fetch_failed",
-      `PR base/head objects are incomplete and Git remote ${remote} has no readable URL; fetch refs/pull/${binding.prNumber}/head and ${binding.baseOid} manually`,
+      `PR base/head objects are incomplete and the selected Git remote has no readable URL; fetch refs/pull/${binding.prNumber}/head and ${binding.baseOid} manually`,
     );
   }
 
@@ -130,7 +130,7 @@ export function ensurePullRequestObjects(
     cleanup();
     throw new PullRequestObjectError(
       "pr_fetch_failed",
-      `unable to fetch refs/pull/${binding.prNumber}/head and ${baseFetchSource(binding)} from ${remote}; check remote read access or make the API base/head objects available locally`,
+      `unable to fetch refs/pull/${binding.prNumber}/head and ${baseFetchSource(binding)} from the selected Git remote; check remote read access or make the API base/head objects available locally`,
     );
   }
 

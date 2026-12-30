@@ -485,20 +485,43 @@ describe("T23A-3 isolated PR object fetching", () => {
     expect(temporaryObjectDirs()).toEqual(tempBefore);
   }, 30000);
 
+  it("does not echo a credential-bearing --remote value when its URL cannot be read", async () => {
+    const repo = sandbox();
+    const base = repo.head();
+    const head = "d".repeat(40);
+    const mock = await mockPull({ head, base, queueStatus: 503 });
+    const secret = "super-secret-token";
+    const remote = `https://x-access-token:${secret}@example.invalid/acme/widgets.git`;
+
+    for (const strict of [false, true]) {
+      const result = await run([
+        "review-lens", "--pr", "123", "--repo", "acme/widgets", "--github-api", mock.api,
+        "--cwd", repo.cwd, "--format", "json", "--remote", remote,
+        ...(strict ? ["--strict-self-check"] : []),
+      ], repo.cwd);
+
+      expect(result.status, result.stderr || result.stdout).toBe(strict ? 1 : 0);
+      expect(json(result.stdout).error.code).toBe("pr_fetch_failed");
+      expect(result.stdout + result.stderr).not.toContain(secret);
+      expect(result.stdout + result.stderr).not.toContain("example.invalid");
+    }
+  }, 30000);
+
   it("reports sanitized fetch failures with default exit 0 and strict nonzero semantics", async () => {
     const repo = sandbox();
     const base = repo.head();
     const head = "d".repeat(40);
     const missingRoot = temporaryPath("seg-pr-fetch-failure-");
-    const origin = join(missingRoot, "super-secret-token", "repo.git");
-    git(repo.cwd, ["remote", "add", "origin", origin]);
+    const remote = "super-secret-token";
+    const origin = join(missingRoot, remote, "repo.git");
+    git(repo.cwd, ["remote", "add", remote, origin]);
     const tempBefore = temporaryObjectDirs();
     const mock = await mockPull({ head, base, queueStatus: 503 });
 
     for (const strict of [false, true]) {
       const result = await run([
         "review-lens", "--pr", "123", "--repo", "acme/widgets", "--github-api", mock.api,
-        "--cwd", repo.cwd, "--format", "json",
+        "--cwd", repo.cwd, "--format", "json", "--remote", remote,
         ...(strict ? ["--strict-self-check"] : []),
       ], repo.cwd, { GITHUB_TOKEN: "super-secret-token" });
 
