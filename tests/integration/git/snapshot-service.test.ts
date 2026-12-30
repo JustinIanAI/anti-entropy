@@ -93,7 +93,7 @@ describe("Base-Trusted configuration", () => {
   });
 
   it.each([
-    ["missing-config-base", "config_base_oid"],
+    ["unresolved-config-base", "unresolved_config_base_oid"],
     ["deleted-seg", ".seg/architecture.yaml"],
     ["unknown-version", "unknown_schema_version"],
     ["seg-symlink", "symlink_escape"],
@@ -114,13 +114,13 @@ describe("Base-Trusted configuration", () => {
       sandbox.replaceConfigWithSymlink();
       configBase = sandbox.commitAll("config symlink");
     } else {
-      configBase = undefined;
+      configBase = "not-a-commit";
     }
 
     const result = inspectSnapshot({ ...request(sandbox, configBase), configBaseOid: configBase });
     const report = inputError(result);
     expect(JSON.stringify(report)).toContain(expected);
-    if (scenario === "missing-config-base") {
+    if (scenario === "unresolved-config-base") {
       expect(report.snapshot.config_base_oid).toBeNull();
       expect(report.missing).toContain("config_base_oid");
     }

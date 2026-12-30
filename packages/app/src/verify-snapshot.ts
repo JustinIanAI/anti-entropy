@@ -261,6 +261,7 @@ export async function verifySnapshot(request: VerifySnapshotRequest): Promise<Ev
       ...(levelB?.not_measured ?? []),
       ...(ast?.not_measured ?? []),
       ...cacheIssues,
+      ...(config.optional_missing.includes("capabilities") ? ["capabilities_catalog"] : []),
       ...extraIssues,
     ],
     capturedAt: request.capturedAt,

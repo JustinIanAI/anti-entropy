@@ -51,6 +51,7 @@ export interface TrustedConfig {
   architecture: ArchitectureConfig;
   capabilities: CapabilitiesConfig;
   budgets: BudgetsConfig;
+  optional_missing: Array<"capabilities" | "budgets">;
 }
 
 export class TrustedConfigError extends Error {
@@ -100,15 +101,20 @@ function readOne(
   cwd: string,
   oid: string,
   name: keyof typeof FILES,
-): ArchitectureConfig | CapabilitiesConfig | BudgetsConfig {
+  optional = false,
+): ArchitectureConfig | CapabilitiesConfig | BudgetsConfig | undefined {
   const { file, version } = FILES[name];
   const path = `.seg/${file}`;
   const entry = readTreeEntry(cwd, oid, path);
   if (entry?.mode === "120000") {
     throw new TrustedConfigError("symlink_escape", `symlink_escape: ${path}`);
   }
-  if (!entry || entry.type !== "blob") {
+  if (!entry) {
+    if (optional) return undefined;
     throw new TrustedConfigError("missing_config", `missing or unreadable ${path}`, path);
+  }
+  if (entry.type !== "blob") {
+    throw new TrustedConfigError("invalid_config", `${path}: expected a YAML blob`);
   }
 
   let document: unknown;
@@ -157,9 +163,16 @@ export function readTrustedConfig(cwd: string, configBaseOid: string): TrustedCo
     throw new TrustedConfigError("symlink_escape", "symlink_escape: .seg");
   }
 
+  const capabilities = readOne(cwd, oid, "capabilities", true) as CapabilitiesConfig | undefined;
+  const budgets = readOne(cwd, oid, "budgets", true) as BudgetsConfig | undefined;
+  const optionalMissing: Array<"capabilities" | "budgets"> = [];
+  if (!capabilities) optionalMissing.push("capabilities");
+  if (!budgets) optionalMissing.push("budgets");
+
   return {
     architecture: readOne(cwd, oid, "architecture") as ArchitectureConfig,
-    capabilities: readOne(cwd, oid, "capabilities") as CapabilitiesConfig,
-    budgets: readOne(cwd, oid, "budgets") as BudgetsConfig,
+    capabilities: capabilities ?? { schema_version: "seg_capabilities_v1", capabilities: [] },
+    budgets: budgets ?? { schema_version: "seg_budgets_v1" },
+    optional_missing: optionalMissing,
   };
 }

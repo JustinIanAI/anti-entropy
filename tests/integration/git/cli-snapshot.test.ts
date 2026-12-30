@@ -34,15 +34,16 @@ function baseArgs(oid: string): string[] {
 }
 
 describe("check/preflight snapshot CLI", () => {
-  it("returns Exit 0 for input errors and nonzero only in strict self-check", () => {
+  it("uses HEAD as the default trusted config baseline while preserving strict input errors", () => {
     const sandbox = new GitSandbox();
-    const args = ["--base-oid", sandbox.head(), "--target", "head"];
-    const result = runCli("check", sandbox.cwd, args);
+    const result = runCli("check", sandbox.cwd, ["--target", "head"]);
     expect(result.status, result.stderr).toBe(0);
-    const report = expectValidInputError(JSON.parse(result.stdout));
-    expect(report.missing).toContain("config_base_oid");
+    const report = expectValidEvaluationReport(JSON.parse(result.stdout));
+    expect(report.snapshot.config_base_oid).toBe(sandbox.head());
 
-    const strict = runCli("check", sandbox.cwd, args, true);
+    sandbox.write(".seg/architecture.yaml", "schema_version: [broken\n");
+    sandbox.commitAll("broken trusted config");
+    const strict = runCli("check", sandbox.cwd, ["--target", "head"], true);
     expect(strict.status, strict.stderr).toBe(1);
     expectValidInputError(JSON.parse(strict.stdout));
   });

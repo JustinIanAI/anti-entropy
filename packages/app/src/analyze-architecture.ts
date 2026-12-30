@@ -80,6 +80,8 @@ export function analyzeArchitecture(request: AnalyzeArchitectureRequest): Archit
   }
   const scannedSet = new Set(scanned);
 
+  if (config.architecture.layers.length === 0) issues.add("architecture_layers_not_declared");
+
   const layers: Layer[] = config.architecture.layers.map((layer) => ({
     id: layer.id,
     paths: layer.paths,

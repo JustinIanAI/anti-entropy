@@ -89,19 +89,17 @@ export function inspectSnapshot(request: SnapshotRequest): SnapshotResult {
   const missing = new Set<string>();
 
   let configBaseOid: string | null = null;
-  if (!request.configBaseOid) {
+  const configRevision = request.configBaseOid ?? "HEAD";
+  try {
+    configBaseOid = resolveCommitOid(cwd, configRevision);
+  } catch {
     missing.add("config_base_oid");
-    problems.push({ code: "missing_config_base_oid", message: "config_base_oid is required" });
-  } else {
-    try {
-      configBaseOid = resolveCommitOid(cwd, request.configBaseOid);
-    } catch {
-      missing.add("config_base_oid");
-      problems.push({
-        code: "unresolved_config_base_oid",
-        message: `cannot resolve config_base_oid: ${request.configBaseOid}`,
-      });
-    }
+    problems.push({
+      code: "unresolved_config_base_oid",
+      message: request.configBaseOid
+        ? `cannot resolve config_base_oid: ${request.configBaseOid}`
+        : "cannot resolve default config_base_oid HEAD; create an initial commit and commit .seg before running SEG",
+    });
   }
 
   let config: TrustedConfig | undefined;
@@ -119,7 +117,7 @@ export function inspectSnapshot(request: SnapshotRequest): SnapshotResult {
   }
 
   let baseTip: string | null = null;
-  const baseRevision = request.baseOid ?? request.configBaseOid;
+  const baseRevision = request.baseOid ?? request.configBaseOid ?? "HEAD";
   if (!baseRevision) {
     missing.add("diff_base_oid");
     problems.push({ code: "missing_diff_base_oid", message: "baseOid is required for merge-base" });
