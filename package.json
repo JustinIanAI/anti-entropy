@@ -26,7 +26,7 @@
     "performance:preflight:dist": "node --conditions=development --import tsx scripts/performance-preflight.mjs --dist",
     "verify:m0": "npm run schema:check && npm run skills:check && npm run arch:check && npm run typecheck && npm test && npm run build && node packages/surfaces/dist/cli/seg.js self-test --strict-self-check",
     "typecheck": "tsc -b --pretty false",
-    "build": "tsc -b --pretty false",
+    "build": "tsc -b --pretty false && node scripts/copy-runtime-assets.mjs",
     "seg": "node --conditions=development --import tsx packages/surfaces/src/cli/seg.ts",
     "self-test": "node packages/surfaces/dist/cli/seg.js self-test --strict-self-check"
   },

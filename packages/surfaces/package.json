@@ -1,11 +1,21 @@
 {
   "name": "@seg/surfaces",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
+  "files": [
+    "dist",
+    "skills"
+  ],
+  "engines": {
+    "node": ">=22.22"
+  },
   "exports": {
     ".": {
-      "types": "./src/index.ts",
+      "types": "./dist/index.d.ts",
       "development": "./src/index.ts",
       "default": "./dist/index.js"
     }
@@ -16,10 +26,12 @@
   "dependencies": {
     "@seg/app": "*",
     "@seg/core": "*",
-    "@seg/infra": "*"
+    "@seg/infra": "*",
+    "yaml": "^2.9.1"
   },
   "scripts": {
     "build": "tsc -b",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "tsc -b --pretty false",
+    "prepack": "npm run build && node ../../scripts/copy-runtime-assets.mjs"
   }
 }

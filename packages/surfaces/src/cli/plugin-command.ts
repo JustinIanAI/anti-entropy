@@ -21,7 +21,10 @@ fi
 ${END}`;
 
 function skillAssets(): Array<{ name: string; body: string }> {
-  const root = fileURLToPath(new URL("../../../../skills/", import.meta.url));
+  const packagedRoot = fileURLToPath(new URL("../../skills/", import.meta.url));
+  const root = existsSync(packagedRoot)
+    ? packagedRoot
+    : fileURLToPath(new URL("../../../../skills/", import.meta.url));
   return readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => ({

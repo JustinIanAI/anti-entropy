@@ -1,51 +1,67 @@
 {
   "name": "@seg/app",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
+  "files": [
+    "dist",
+    "schemas"
+  ],
+  "engines": {
+    "node": ">=22.22"
+  },
   "exports": {
     ".": {
-      "types": "./src/index.ts",
+      "types": "./dist/index.d.ts",
       "development": "./src/index.ts",
       "default": "./dist/index.js"
     },
     "./errors": {
-      "types": "./src/errors.ts",
+      "types": "./dist/errors.d.ts",
       "development": "./src/errors.ts",
       "default": "./dist/errors.js"
     },
     "./preflight": {
-      "types": "./src/preflight-service.ts",
+      "types": "./dist/preflight-service.d.ts",
       "development": "./src/preflight-service.ts",
       "default": "./dist/preflight-service.js"
     },
     "./preflight-contracts": {
-      "types": "./src/preflight-contracts.ts",
+      "types": "./dist/preflight-contracts.d.ts",
       "development": "./src/preflight-contracts.ts",
       "default": "./dist/preflight-contracts.js"
     },
     "./queue": {
-      "types": "./src/local-queue.ts",
+      "types": "./dist/local-queue.d.ts",
       "development": "./src/local-queue.ts",
       "default": "./dist/local-queue.js"
     },
     "./queue-sources": {
-      "types": "./src/queue-sources.ts",
+      "types": "./dist/queue-sources.d.ts",
       "development": "./src/queue-sources.ts",
       "default": "./dist/queue-sources.js"
     },
     "./queue-contracts": {
-      "types": "./src/queue-contracts.ts",
+      "types": "./dist/queue-contracts.d.ts",
       "development": "./src/queue-contracts.ts",
       "default": "./dist/queue-contracts.js"
     }
   },
   "dependencies": {
     "@seg/core": "*",
-    "@seg/infra": "*"
+    "@seg/infra": "*",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "tree-sitter-wasms": "^0.1.13",
+    "web-tree-sitter": "^0.22.6",
+    "yaml": "^2.9.1"
   },
   "scripts": {
     "build": "tsc -b",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "tsc -b --pretty false",
+    "prepack": "npm run build && node ../../scripts/copy-runtime-assets.mjs"
   }
 }
