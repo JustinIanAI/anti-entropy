@@ -107,4 +107,44 @@ describe("review markdown evidence projection", () => {
     expect(projection.markdown).toContain("open_pr_queue");
     expect(projection.markdown).toContain("ast_not_measured:src/unknown.zz");
   });
+
+  it("keeps missing data, unmeasured detectors and queue state visible beside a selected root cause", () => {
+    const input = report();
+    input.root_causes = [rootCause()];
+    input.findings = [{
+      finding_id: "FINDING-1",
+      fingerprint: "fingerprint-1",
+      rule_id: "dual_owner",
+      rule_version: "1",
+      rule_lifecycle: "advisory_review",
+      tree_level: "L0",
+      category: "duplicate_owner",
+      secondary_categories: [],
+      severity: "S1",
+      basis: "deterministic_fact",
+      analysis_method: "test",
+      title: "two owners",
+      evidence: [],
+      preserve: [],
+    }];
+    input.missing = ["missing_probe"];
+    input.data_completeness.not_measured = [
+      "ast_not_measured:src/unknown.zz",
+      "open_pr_queue:open_pr_queue",
+    ];
+
+    const projection = projectReviewComment(input);
+
+    expect(projection.root_causes.map((cause) => cause.root_cause_id)).toEqual(["RC-EVIDENCE"]);
+    expect(projection.markdown).toContain("RC-EVIDENCE");
+    expect(projection.markdown).toContain("开放 PR 队列完整性：`partial`");
+    expect(projection.markdown).toContain("missing_probe");
+    expect(projection.markdown).toContain("ast_not_measured:src/unknown.zz");
+    expect(projection.markdown).toContain("open_pr_queue:open_pr_queue");
+    expect(input.missing).toEqual(["missing_probe"]);
+    expect(input.data_completeness.not_measured).toEqual([
+      "ast_not_measured:src/unknown.zz",
+      "open_pr_queue:open_pr_queue",
+    ]);
+  });
 });

@@ -128,10 +128,13 @@ export function projectReviewComment(
     }
   }
   if (selected.length === 0) {
-    const gaps = [...report.missing, ...report.data_completeness.not_measured];
     lines.push("**no blocking findings**：当前投影未选择顶层根因，但这**不等于 clean**。");
-    lines.push(`开放 PR 队列完整性：\`${report.data_completeness.open_pr_queue}\``);
-    lines.push(`数据缺口：${gaps.length > 0 ? gaps.map((item) => `\`${item}\``).join("；") : "未登记显式缺口，仍需结合完整 JSON 判断"}`);
+  }
+  const gaps = [...report.missing, ...report.data_completeness.not_measured];
+  lines.push("");
+  lines.push(`开放 PR 队列完整性：\`${report.data_completeness.open_pr_queue}\``);
+  lines.push(`数据缺口：${gaps.length > 0 ? gaps.map((item) => `\`${item}\``).join("；") : "未登记显式缺口，仍需结合完整 JSON 判断"}`);
+  if (selected.length === 0) {
     lines.push("完整 findings 与 evidence 仍保留在 JSON 报告中。");
   }
   if (omitted.length > 0) {
