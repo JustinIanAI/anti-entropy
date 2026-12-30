@@ -1,0 +1,74 @@
+# Copy this file to .github/workflows/seg-pr-review.yml after the first
+# @seg/surfaces 0.1.0 npm release. Local tarball verification is not a release.
+name: seg-pr-review-artifacts
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install fixed SEG release
+        run: |
+          mkdir -p .seg-ci
+          npm install --prefix .seg-ci --no-audit --no-fund --no-package-lock @seg/surfaces@0.1.0
+
+      - name: Analyze PR and retain reports
+        id: seg
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p .seg-artifacts
+          set +e
+          .seg-ci/node_modules/.bin/seg review-lens --pr "$PR_NUMBER" --format json \
+            > .seg-artifacts/report.json 2> .seg-artifacts/stderr.log
+          cli_exit_code=$?
+          set -e
+          echo "cli_exit_code=$cli_exit_code" >> "$GITHUB_OUTPUT"
+          export CLI_EXIT_CODE="$cli_exit_code"
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+          let report;
+          try {
+            report = JSON.parse(readFileSync(".seg-artifacts/report.json", "utf8"));
+          } catch {
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              appendFileSync(process.env.GITHUB_STEP_SUMMARY, "SEG did not produce parseable JSON; see stderr artifact.\n");
+            }
+            process.exit(0);
+          }
+          const markdown = report.review_comment?.markdown;
+          if (typeof markdown === "string") {
+            writeFileSync(".seg-artifacts/report.md", `${markdown}\n`);
+          }
+          const analysis = report.analysis_status ?? report.error?.code ?? "unknown";
+          if (process.env.GITHUB_STEP_SUMMARY) {
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY, `SEG analysis: ${analysis}\nCLI exit: ${process.env.CLI_EXIT_CODE ?? "unknown"}\n`);
+          }
+          NODE
+
+      - name: Upload JSON, Markdown and stderr
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seg-pr-review-${{ github.event.pull_request.number }}
+          path: |
+            .seg-artifacts/report.json
+            .seg-artifacts/report.md
+            .seg-artifacts/stderr.log
+          if-no-files-found: warn
+          retention-days: 14

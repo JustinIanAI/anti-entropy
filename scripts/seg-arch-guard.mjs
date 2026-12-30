@@ -49,6 +49,35 @@ for (const path of sourceFiles) {
   if (module.startsWith("packages/") && /\b(11639|12359|12462)\b/.test(source)) {
     violations.push(`${module}: real PR identifiers must not be hardcoded in production logic`);
   }
+  if (/^packages\/(core|app|surfaces)\//.test(module)) {
+    const forbiddenMarkers = [
+      ["LOOPX_PRIVATE_VERIFY_TREES_DIR", /LOOPX_PRIVATE_VERIFY_TREES_DIR/],
+      ["external-pack binding", /external[-_ ]?pack/i],
+      [".loopx default path", /\.loopx\b/],
+    ];
+    for (const [marker, pattern] of forbiddenMarkers) {
+      if (pattern.test(source)) violations.push(`${module}: forbidden ${marker}`);
+    }
+  }
+}
+
+const manifestPaths = [join(root, "package.json"), ...files("packages", "package.json")];
+for (const path of manifestPaths) {
+  const module = relative(root, path);
+  let manifest;
+  try {
+    manifest = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    violations.push(`${module}: invalid package manifest`);
+    continue;
+  }
+  for (const section of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
+    for (const name of Object.keys(manifest[section] ?? {})) {
+      if (name === "loopx" || name.startsWith("@loopx/")) {
+        violations.push(`${module}: forbidden LoopX package dependency ${name}`);
+      }
+    }
+  }
 }
 
 const baselinePath = join(root, "scripts/seg-loc-baseline.json");

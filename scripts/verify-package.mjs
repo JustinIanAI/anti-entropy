@@ -94,7 +94,11 @@ try {
   run("git", ["commit", "--quiet", "-m", "Add SEG trusted config"], { cwd: consumer });
   const head = run("git", ["rev-parse", "HEAD"], { cwd: consumer, capture: true }).stdout.trim();
 
-  const check = json(segBin, ["check", "--target", "worktree", "--format", "json"], consumer);
+  const checkResult = run(segBin, ["check", "--target", "worktree", "--format", "json"], {
+    cwd: consumer,
+    capture: true,
+  });
+  const check = JSON.parse(checkResult.stdout);
   assert(check.analysis_status !== "input_error", `installed seg check returned input_error: ${JSON.stringify(check.error)}`);
   assert(check.snapshot?.config_base_oid === head, "installed seg check did not default trusted config to HEAD");
   assert(
@@ -105,6 +109,22 @@ try {
     existsSync(join(consumer, "node_modules/@seg/app/schemas/seg-protocols-v1.schema.json")),
     "installed @seg/app lacks runtime schemas",
   );
+
+  const artifacts = join(consumer, ".seg-artifacts");
+  mkdirSync(artifacts, { recursive: true });
+  const input = join(artifacts, "check.json");
+  writeFileSync(input, checkResult.stdout);
+  const review = run(segBin, ["review-lens", "--pr", "123", "--input", input, "--format", "json"], {
+    cwd: consumer,
+    capture: true,
+  });
+  writeFileSync(join(artifacts, "report.json"), review.stdout);
+  writeFileSync(join(artifacts, "stderr.log"), review.stderr);
+  const envelope = JSON.parse(review.stdout);
+  assert(JSON.stringify(envelope.report) === JSON.stringify(check), "Markdown projection changed the source report");
+  assert(typeof envelope.review_comment?.markdown === "string", "report JSON lacks review_comment.markdown");
+  writeFileSync(join(artifacts, "report.md"), `${envelope.review_comment.markdown}\n`);
+  assert(envelope.review_comment.markdown.includes("architecture_layers_not_declared"), "Markdown hid incomplete architecture coverage");
 
   const skillsTarget = join(temporary, "installed-skills");
   const plugin = json(segBin, [
@@ -117,7 +137,7 @@ try {
     assert(existsSync(join(skillsTarget, "skills", name, "SKILL.md")), `missing installed skill: ${name}`);
   }
 
-  console.log("Package verification passed: help, init, HEAD-based check, schemas and skills from four local tarballs.");
+  console.log("Package verification passed: help, init, HEAD check, CI JSON/Markdown/stderr, schemas and skills from four local tarballs.");
 } finally {
   rmSync(temporary, { recursive: true, force: true });
 }

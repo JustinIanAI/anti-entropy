@@ -195,6 +195,8 @@ disabled_rules:                       # 可选；只能禁用/收紧，不能在
 
 `review-lens` 的 `review_comment` 投影使用下方协议 schema 的 `#/$defs/reviewCommentProjection`。`presentation_mode` 为 `advisory_only | trial`，`trial_root_cause_ids` 列出本次包含试用 shadow finding 的根因；被 `preview_rule_ids` 排除且没有正式 advisory finding 的根因以 `rule_not_in_preview` 记入 `omitted_root_causes`，不得把“评论为空”解释为 clean。
 
+CI 报告直接持久化 `review-lens --format json` 的完整信封，并可从同一份 JSON 的 `review_comment.markdown` 生成 Markdown；stderr 单独保存，不另造报告 schema、不重新运行第二次分析。示例 workflow 只上传这些产物，不申请评论写权限或自动回写 PR。
+
 ---
 
 ## 2. 统一机器协议 JSON Schema（V1.0 · 单一可执行权威源）

@@ -15,7 +15,7 @@
 1. **公理 A1 · 零 MCP 纯 CLI 通用插件内核**：不构建常驻 MCP Server，不内置外部大模型 SDK/API Key。`packages/core` 为 100% 纯函数零 I/O 内核；任意 Coding Agent、Code Review Agent（如 HeyDeer）与 Git Hooks 统一通过 `seg` CLI 的确定性 JSON 接口调用。
 2. **公理 A2 · 业务绝对旁路与内部输入诚实自卫（Bypass Exit 0 + Internal Fail-Closed）**：
    - **对外绝对旁路**：面向业务仓库 Git Hooks、业务 PR 与 Code Review 调用时，CLI 默认恒返回 **`Exit 0`**，绝不阻塞业务 PR 推进；
-   - **对内绝不伪造通过**：当缺失可信 `config_base_oid`、`.seg/` 不可读、遇到未知 `schema_version`、校验远端 PR 却误传本地脏 `HEAD`、或检测到父目录 symlink 逃逸时（吸收 `#235/#239/#244/#245` 教训），内部状态机严格 Fail-Closed 输出 `analysis_status: "input_error"` 并清空通过结论，绝不静默伪装成 `CLEAN`（引擎自测模式 `--strict-self-check` 下映射为非零退出码供 CI 自检）。
+   - **对内绝不伪造通过**：当无法解析可信 `config_base_oid`、`.seg/` 不可读、遇到未知 `schema_version`、PR base/head 对象与 API 绑定不一致、或检测到父目录 symlink 逃逸时（吸收 `#235/#239/#244/#245` 教训），内部状态机严格 Fail-Closed 输出 `analysis_status: "input_error"` 并清空通过结论，绝不静默伪装成 `CLEAN`（引擎自测模式 `--strict-self-check` 下映射为非零退出码供 CI 自检）。远端 PR 不再要求本地 `HEAD` 等于 PR head，也不因工作树脏而拒绝；显式传入的错误 `expectedHeadOid` 仍必须失败关闭。
 3. **公理 A3 · 三元组不可变快照与 Base-Trusted 策略**：每次评估显式绑定 **`config_base_oid`（可信目标主干策略源）**、**`diff_base_oid`（`merge-base` 实际分叉起点）** 与 **`target_snapshot`（远端 PR `head_oid`、`staged` `git write-tree` 哈希或 `worktree` 临时索引内容树哈希）**；Diff 强制使用 `git diff --numstat -z -M` 无损保留重命名旧新路径。
 4. **公理 A4 · Shift-Left + 轻量级形式化验证优先**：在自顶向下 `EntropyVerifyTree` 中，优先通过内置**纯 TS 关系图逻辑（类 Datalog 可达性闭包）与差分演化单调性求解器**在 `< 50 ms` 内做数学证伪并生成**最小反例路径（Minimal Counterexample Path）**；仅将形式化不可判定的语义灰区打包为 `<= 10 KB` 最小证明义务（`ambiguous_obligations`）交还宿主 Agent。
 5. **公理 A5 · 顶层根因因果折叠与只读方案蓝图**：底层执行症状（克隆、魔数复制、文件碰撞）必须沿 `VerifyTree` 向上归因折叠至顶层架构/单源缺失根因（`root_causes[]`），并输出只读 `remediation_blueprint` 与商业化 `commercial_playbook_slot`，**引擎绝不直接修改业务源码**。
@@ -23,6 +23,8 @@
 7. **公理 A7 · 扫描分母完备性不变量**：先从包清单、`bin/`、`scripts/`、TS 与 Python 源码树独立枚举可执行入口全集 $U_{\text{entry}}$，形式化断言 $U_{\text{entry}} \subseteq S_{\text{scanned}}$，任何差集显式写入 `not_measured[]`，根除 `#62→#131` 漏扫盲区。
 8. **公理 A8 · 本地缓存可丢弃重建、宿主事实不双写**：`<git-common-dir>/seg/seg.db` 仅为可选本地缓存，工作树 `0` 新增污染文件；跨机状态与 PR 评论锚点回读宿主，不建第二套审查轮次计数器。
 9. **公理 A9 · 自举反熵守卫**：SEG 自身受 `seg-arch-guard.mjs` 与 `seg-self-ratchet.mjs` 守护，严禁硬编码评测样本 PR 编号。
+
+本地 `check` 的 `config_base_oid` 默认是 `HEAD`，远端 PR 默认是 `pull.base_oid`。当 PR base/head/merge-base 不足时，Git 对象可补取到临时 bare 仓；该 `objectCwd` 只负责对象、tree、diff 与检测器内容，rule override、GitHub ETag cache、队列和 `<git-common-dir>/seg/seg.db` 仍锚定原工作仓。临时对象仓在 `finally` 中清理，不写原仓 `FETCH_HEAD`、refs 或对象库。
 
 ---
 

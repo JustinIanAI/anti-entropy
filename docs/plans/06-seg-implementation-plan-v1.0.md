@@ -13,7 +13,7 @@
 
 1. **零 MCP 极简插件从 M0 同步交付**：不开发 MCP Server；M0 直接交付零外部模型依赖的 `seg` CLI + 3 个 `<= 400 B` 超薄 Skill（`seg-preflight`、`seg-dev-guard`、`seg-review-lens`，常驻描述仅 `293 B`）+ 非阻塞 Git Hooks 壳，任意 Agent 开箱即调。
 2. **对外绝对旁路（`Exit 0`），对内严格自检（`--strict-self-check`）**：面向业务分支与业务 PR 恒返 `Exit 0`；引擎自身 CI 通过 `seg self-test --strict-self-check` 强制校验 `#235/#239/#244/#245` 5 类破坏性输入必置 `analysis_status: "input_error"`，绝不伪造 `clean`。
-3. **先收敛复用上游既有反熵基建**：优先探测并消费 `loopx` 已合入的 `#11747/#12163/#11621/#11620/#11598` 及原生 `loopx_anti_entropy_receipt_v0`，在其之上构建跨仓通用的轻量形式化 `VerifyTree` 与根因折叠层。
+3. **LoopX-free 独立运行，仅保留显式 legacy receipt 适配**：默认不依赖 LoopX 包、私有 `verify-tree` 环境或 external-pack；只有 `packages/infra/src/native/receipt-v0.ts` 可读取既有 `.loopx/anti_entropy_receipt.json` 收据。生产 manifest、core/app/surfaces 源码由架构守卫检查，历史研究文档不受此限制。
 4. **实测人日动态校准工期**：废除死板的“10 天全包”承诺与 `400 LOC` 切片下限；以首个真实队列时间切片（SEG）与首个真实 Feature 输入链（Workflow）的实测耗时校准后续人日，单独分列等待外部权限和留出样本采集的日历时间。
 
 ---
@@ -24,7 +24,7 @@
 
 | 用例 | 覆盖需求 | 试验构造 | 可复核验收期望 |
 |---|---|---|---|
-| **Q1** | G1 / 输入自卫 | 同一 `HEAD` 两份不同暂存区；`core/{a=>b}` 重命名；同 PR 改 `.seg/` 与业务码；**5 类破坏性负例**（缺基线、删 `.seg/`、未知 `schema_version`、父目录 symlink 逃逸、误传本地脏 HEAD 审远端 PR） | 内容树 ID 互异；旧新路径均受检；策略仅取 `config_base_oid`；5 类破坏例 100% 输出 `analysis_status: "input_error"`（自测非零，业务调用仍 `Exit 0`） |
+| **Q1** | G1 / 输入自卫 | 同一 `HEAD` 两份不同暂存区；`core/{a=>b}` 重命名；同 PR 改 `.seg/` 与业务码；删 `.seg/`、未知 `schema_version`、父目录 symlink 逃逸、显式 OID 绑定错误、PR base/head 补取后与 API 不一致及 fetch 失败；另构造本地新 `HEAD` 与 dirty worktree 审远端 PR | 内容树 ID 互异；旧新路径均受检；策略仅取 `config_base_oid`；破坏例 100% 输出 `analysis_status: "input_error"`（自测非零，业务调用仍 `Exit 0`）；合法远端 PR 不要求本地 HEAD/清洁度，原仓 refs、`FETCH_HEAD`、对象与工作树不变 |
 | **Q2** | G2 / G3 | Shift-Left 无代码意图预检 + 按 `as_of` 分时回放 `loopx` `#12359` 出现前、受阻期（`>256KiB` 配额不对称）、28h 后第二波（`#12465–#12475`）与底座就绪期 | `< 200 ms` 给出非阻塞在途底座路标；7 处 `_is_reparse_point` / `0x400` 克隆被自底向上**折叠为 1 条 L0 顶层根因** + 只读 `remediation_blueprint` |
 | **Q3** | G2 / G3 | 构造同文件真并发正交修复（`#12462` 类）、关联折叠基线（`#12343` 类）、混合 PR、Worktree 与远端 PR 同 head 重复、以及分页截断队列 | 正交独立修复 100% 写入 `preserve[]` 零误伤；同 head 只计一次；截断显式标 `coverage: partial` |
 | **Q4** | G4 | 纯 TS 轻量形式化求解器测试：分层逆向依赖、`#245` `sh('gh',...)` 旁路、`#83/#124/#136` 单路径绕过、`#62→#131` 漏扫 `bin/` 分母、`#12359` 读写常量不对称、`#236/#246` 文档/CLI 死链、运行态/Token 入库 | `< 50 ms` 吐出精确形式化最小反例路径（`formal_counterexample`）；干净子树在 `VerifyTree` 中被剪枝跳过；工作树 `0` 污染 |
