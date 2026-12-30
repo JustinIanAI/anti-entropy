@@ -49,14 +49,18 @@ for (const path of sourceFiles) {
   if (module.startsWith("packages/") && /\b(11639|12359|12462)\b/.test(source)) {
     violations.push(`${module}: real PR identifiers must not be hardcoded in production logic`);
   }
-  if (/^packages\/(core|app|surfaces)\//.test(module)) {
+  if (/^packages\/(core|app|infra|surfaces)\//.test(module)) {
     const forbiddenMarkers = [
       ["LOOPX_PRIVATE_VERIFY_TREES_DIR", /LOOPX_PRIVATE_VERIFY_TREES_DIR/],
       ["external-pack binding", /external[-_ ]?pack/i],
       [".loopx default path", /\.loopx\b/],
     ];
     for (const [marker, pattern] of forbiddenMarkers) {
-      if (pattern.test(source)) violations.push(`${module}: forbidden ${marker}`);
+      const legacyReceiptAdapter = module === "packages/infra/src/native/receipt-v0.ts"
+        && marker === ".loopx default path";
+      if (!legacyReceiptAdapter && pattern.test(source)) {
+        violations.push(`${module}: forbidden ${marker}`);
+      }
     }
   }
 }

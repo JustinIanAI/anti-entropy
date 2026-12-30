@@ -97,6 +97,9 @@ describe("T23A-5 LoopX-free architecture guard", () => {
     ["packages/core/src/private.ts", "export const dir = process.env.LOOPX_PRIVATE_VERIFY_TREES_DIR;", "LOOPX_PRIVATE_VERIFY_TREES_DIR"],
     ["packages/app/src/external.ts", "export const binding = 'external-pack-binding';", "external-pack"],
     ["packages/surfaces/src/legacy-path.ts", "export const path = '.loopx/receipt.json';", ".loopx"],
+    ["packages/infra/src/private.ts", "export const dir = process.env.LOOPX_PRIVATE_VERIFY_TREES_DIR;", "LOOPX_PRIVATE_VERIFY_TREES_DIR"],
+    ["packages/infra/src/external.ts", "export const binding = 'external-pack-binding';", "external-pack"],
+    ["packages/infra/src/other-path.ts", "export const path = '.loopx/other.json';", ".loopx"],
   ])("blocks %s", (path, content, expected) => {
     const fixture = guardFixture();
     try {
