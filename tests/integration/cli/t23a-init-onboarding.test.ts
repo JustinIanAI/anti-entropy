@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { GitSandbox, cleanupSandboxes, git, projectRoot } from "../git/helpers.js";
@@ -89,6 +89,18 @@ describe("T23A-1 seg init onboarding", () => {
 
     expect(result.status).not.toBe(0);
     expect(result.stdout + result.stderr).toContain("symlink");
+    expect(existsSync(repo.path(".seg/architecture.yaml"))).toBe(false);
+  });
+
+  it("preflights a dangling review symlink before creating architecture", () => {
+    const repo = new GitSandbox(false);
+    mkdirSync(repo.path(".seg"), { recursive: true });
+    symlinkSync(resolve(repo.outside, "missing-review"), repo.path(".seg/review.yaml"));
+
+    const result = init(repo);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stdout + result.stderr).toContain(".seg/review.yaml");
     expect(existsSync(repo.path(".seg/architecture.yaml"))).toBe(false);
   });
 

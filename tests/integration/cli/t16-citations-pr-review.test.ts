@@ -174,6 +174,28 @@ describe("T16 review-lens immutable GitHub head", () => {
     expect(git(repo.cwd, ["status", "--porcelain"])).toBe("");
   }, 30000);
 
+  it("reads trusted review policy from pull.base_oid even when the PR head config is malformed", async () => {
+    const repo = sandbox();
+    const base = repo.head();
+    repo.write(".seg/architecture.yaml", "schema_version: [broken-in-pr-head\n");
+    const head = repo.commitAll("candidate policy mutation");
+    const mock = await mockPull({ head, base, queueStatus: 503 });
+
+    const result = await run([
+      "review-lens", "--pr", "123", "--repo", "acme/widgets", "--github-api", mock.api,
+      "--cwd", repo.cwd, "--format", "json",
+    ], repo.cwd);
+
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+    const output = json(result.stdout);
+    expect(output.report.analysis_status).not.toBe("input_error");
+    expect(output.report.snapshot).toMatchObject({
+      config_base_oid: base,
+      diff_base_oid: base,
+      target_content_oid: head,
+    });
+  }, 30000);
+
   it("degrades only queue completeness when Open PR collection fails", async () => {
     const repo = sandbox();
     const base = repo.head();

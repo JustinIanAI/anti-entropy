@@ -75,7 +75,15 @@ export function runInitCommand(parsed: ParsedCli): number {
     }
 
     const targets = [".seg/architecture.yaml", ".seg/review.yaml"] as const;
-    const existing = targets.filter((path) => existsSync(join(root, path)));
+    const existing: string[] = [];
+    for (const path of targets) {
+      try {
+        lstatSync(join(root, path));
+        existing.push(path);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+    }
     if (existing.length > 0) {
       process.stderr.write(`refusing to overwrite existing files: ${existing.join(", ")}\n`);
       return 1;
