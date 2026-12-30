@@ -88,9 +88,9 @@
 - [x] T23A-2 试用预览与仓库内限制性 review 策略
   - 验证：strict TDD 覆盖预览过滤、trusted disabled、缓存、PR base/head、完整性缺口、三根因上限、非法/不可读配置及 trial 前后 common-dir/收据状态；全量 465 passed、6 skipped，typecheck/schema/arch 通过；审查范围 `77a82803af44782abd1f92d0c7f93a27b5b7e60f...a5115a073b94ee69a4d9449ce760f54adb8b16f2`，结论 PROCEED；完整性隐藏与验收矩阵两项阻断已修复并复审
   - 状态：✅
-- [ ] T23A-3 远端 PR 去本地 HEAD/清洁限制与临时 bare 补取
-  - 验证：待 strict TDD、原工作树不变/精确 OID/失败清理回归和独立 entropy-reviewer PROCEED
-  - 状态：⏳
+- [x] T23A-3 远端 PR 去本地 HEAD/清洁限制与临时 bare 补取
+  - 验证：strict TDD 覆盖新本地 HEAD/dirty 保留、缺对象隔离补取、原 refs/FETCH_HEAD/对象/工作树不变、原仓 override 与 common-dir 状态、head/base OID mismatch、fetch 失败/remote 凭据脱敏及 finally 清理；全量 471 passed、6 skipped，typecheck/build/schema/skills/arch 通过；审查范围 `d43e021446b873895d77fdfaa193f01cc7f8f6ba...2f3c818e218913989336e4ea4d97a1dba78a9e26`，首轮凭据回显阻断已修复并复审 PROCEED
+  - 状态：✅
 - [ ] T23A-4 可发布包元数据、运行时资产与 tarball 独立安装
   - 验证：待 package contract、实际 consumer 安装和独立 entropy-reviewer PROCEED
   - 状态：⏳
