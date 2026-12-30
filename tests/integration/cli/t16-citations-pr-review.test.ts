@@ -1,11 +1,12 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
-import { writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { GitSandbox, cleanupSandboxes, git, snapshotSegState } from "../git/helpers.js";
 import { writeVerificationCache } from "../../../packages/infra/src/verification-cache.js";
+import { writeRuleOverride } from "@seg/infra";
 
 const root = resolve(import.meta.dirname, "../../..");
 const sourceCli = resolve(root, "packages/surfaces/src/cli/seg.ts");
@@ -15,9 +16,11 @@ const cli = useDist ? distCli : sourceCli;
 const tsx = resolve(root, "node_modules/tsx/dist/cli.mjs");
 const sandboxes: GitSandbox[] = [];
 const servers: Server[] = [];
+const temporaryPaths: string[] = [];
 
 afterEach(async () => {
   for (const server of servers.splice(0)) await new Promise<void>((done) => server.close(() => done()));
+  for (const path of temporaryPaths.splice(0)) rmSync(path, { recursive: true, force: true });
   sandboxes.length = 0;
   cleanupSandboxes();
 });
@@ -28,11 +31,11 @@ function sandbox(): GitSandbox {
   return value;
 }
 
-async function run(args: string[], cwd: string) {
+async function run(args: string[], cwd: string, env: NodeJS.ProcessEnv = {}) {
   const prefix = useDist ? [cli] : [tsx, "--conditions", "development", cli];
   const child = spawn(process.execPath, [...prefix, ...args], {
     cwd,
-    env: { ...process.env, GITHUB_TOKEN: undefined, GH_TOKEN: undefined },
+    env: { ...process.env, GITHUB_TOKEN: undefined, GH_TOKEN: undefined, ...env },
   });
   let stdout = "";
   let stderr = "";
@@ -129,6 +132,56 @@ function writeJson(cwd: string, name: string, value: unknown): string {
   const path = resolve(cwd, name);
   writeFileSync(path, JSON.stringify(value));
   return path;
+}
+
+function temporaryPath(prefix: string): string {
+  const path = mkdtempSync(join(tmpdir(), prefix));
+  temporaryPaths.push(path);
+  return path;
+}
+
+function objectFixture() {
+  const source = sandbox();
+  source.write(".seg/budgets.yaml", `schema_version: seg_budgets_v1
+scope_drift_alert:
+  max_production_net_additions: 1
+`);
+  source.commitAll("tighten production budget");
+  const base = source.head();
+  source.write("src/pr-feature.ts", "export const fromPr = true;\nexport const additionalLine = true;\n");
+  const head = source.commitAll("PR feature");
+  const origin = temporaryPath("seg-pr-origin-");
+  git(source.cwd, ["init", "--bare", "--quiet", origin]);
+  git(source.cwd, [
+    "push", "--quiet", origin,
+    `${base}:refs/heads/main`,
+    `${head}:refs/pull/123/head`,
+  ]);
+  return { source, base, head, origin };
+}
+
+function originalGitState(cwd: string) {
+  const fetchHead = resolve(cwd, git(cwd, ["rev-parse", "--git-path", "FETCH_HEAD"]));
+  return {
+    head: git(cwd, ["rev-parse", "HEAD"]),
+    branch: git(cwd, ["symbolic-ref", "-q", "HEAD"]),
+    refs: git(cwd, ["for-each-ref", "--format=%(refname) %(objectname)"]),
+    status: git(cwd, ["status", "--porcelain"]),
+    fetchHead: existsSync(fetchHead) ? readFileSync(fetchHead, "utf8") : null,
+  };
+}
+
+function hasCommit(cwd: string, oid: string): boolean {
+  return spawnSync("git", ["cat-file", "-e", `${oid}^{commit}`], {
+    cwd,
+    stdio: "ignore",
+  }).status === 0;
+}
+
+function temporaryObjectDirs(): string[] {
+  return readdirSync(tmpdir())
+    .filter((name) => name.startsWith("seg-pr-objects-"))
+    .sort();
 }
 
 describe("T16 review-lens immutable GitHub head", () => {
@@ -276,7 +329,7 @@ describe("T16 review-lens immutable GitHub head", () => {
     expect(output.queue_comparison.change_id).toBe("gh:pr:123");
   }, 30000);
 
-  it("returns input_error instead of analyzing local HEAD when the PR object is absent", async () => {
+  it("returns input_error instead of analyzing local HEAD when the PR object is absent and no origin is readable", async () => {
     const repo = sandbox();
     const localHead = repo.head();
     const missingHead = "d".repeat(40);
@@ -290,7 +343,8 @@ describe("T16 review-lens immutable GitHub head", () => {
     expect(result.status).toBe(0);
     const output = json(result.stdout);
     expect(output.analysis_status).toBe("input_error");
-    expect(output.error.code).toMatch(/head|object|missing/i);
+    expect(output.error.code).toBe("pr_fetch_failed");
+    expect(output.error.message).toContain("refs/pull/123/head");
     expect(output.report).toBeUndefined();
     expect(git(repo.cwd, ["rev-parse", "HEAD"])).toBe(localHead);
   }, 30000);
@@ -314,26 +368,148 @@ describe("T16 review-lens immutable GitHub head", () => {
     expect(output.report).toBeUndefined();
   }, 30000);
 
-  it("rejects a newer local HEAD instead of substituting it for the immutable PR head", async () => {
+  it("analyzes the immutable PR head while a newer local HEAD and dirty worktree remain untouched", async () => {
     const repo = sandbox();
     const base = repo.head();
     repo.write("src/state.ts", "export const fromPr = true;\n");
     const prHead = repo.commitAll("feature");
     repo.write("src/local.ts", "export const newerLocalHead = true;\n");
     const localHead = repo.commitAll("local-newer");
-    const mock = await mockPull({ head: prHead, base });
+    repo.write("README.md", "uncommitted local work must survive\n");
+    const statusBefore = git(repo.cwd, ["status", "--porcelain"]);
+    expect(statusBefore).not.toBe("");
+    const mock = await mockPull({ head: prHead, base, queueStatus: 503 });
 
     const result = await run([
       "review-lens", "--pr", "123", "--repo", "acme/widgets", "--github-api", mock.api,
       "--cwd", repo.cwd, "--format", "json",
     ], repo.cwd);
 
-    expect(result.status).toBe(0);
+    expect(result.status, result.stderr || result.stdout).toBe(0);
     const output = json(result.stdout);
-    expect(output.analysis_status).toBe("input_error");
-    expect(output.error.code).toBe("head_binding_mismatch");
-    expect(output.report).toBeUndefined();
+    expect(output.analysis_status).not.toBe("input_error");
+    expect(output.report.snapshot).toMatchObject({
+      config_base_oid: base,
+      diff_base_oid: base,
+      target_content_oid: prHead,
+    });
     expect(git(repo.cwd, ["rev-parse", "HEAD"])).toBe(localHead);
+    expect(git(repo.cwd, ["status", "--porcelain"])).toBe(statusBefore);
+  }, 30000);
+});
+
+describe("T23A-3 isolated PR object fetching", () => {
+  it("fetches missing base/head objects without changing the original HEAD, refs, FETCH_HEAD or worktree", async () => {
+    const { base, head, origin } = objectFixture();
+    const repo = sandbox();
+    git(repo.cwd, ["remote", "add", "origin", origin]);
+    const before = originalGitState(repo.cwd);
+    const tempBefore = temporaryObjectDirs();
+    expect(hasCommit(repo.cwd, head)).toBe(false);
+    const mock = await mockPull({ head, base, queueStatus: 503 });
+
+    const result = await run([
+      "review-lens", "--pr", "123", "--repo", "acme/widgets", "--github-api", mock.api,
+      "--cwd", repo.cwd, "--format", "json",
+    ], repo.cwd, { GITHUB_TOKEN: "ci-secret-token" });
+
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+    const output = json(result.stdout);
+    expect(output.analysis_status).not.toBe("input_error");
+    expect(output.report.snapshot).toMatchObject({
+      config_base_oid: base,
+      diff_base_oid: base,
+      target_content_oid: head,
+    });
+    expect(result.stderr).toContain("isolated temporary repository");
+    expect(result.stdout + result.stderr).not.toContain("ci-secret-token");
+    expect(hasCommit(repo.cwd, head)).toBe(false);
+    expect(originalGitState(repo.cwd)).toEqual(before);
+    expect(temporaryObjectDirs()).toEqual(tempBefore);
+  }, 30000);
+
+  it("keeps local rule overrides anchored to the original repository while analyzing fetched objects", async () => {
+    const { base, head, origin } = objectFixture();
+    const repo = sandbox();
+    git(repo.cwd, ["remote", "add", "origin", origin]);
+    const mock = await mockPull({ head, base, queueStatus: 503 });
+    const review = () => run([
+      "review-lens", "--pr", "123", "--repo", "acme/widgets", "--github-api", mock.api,
+      "--cwd", repo.cwd, "--format", "json",
+    ], repo.cwd);
+
+    const baseline = await review();
+    expect(baseline.status, baseline.stderr || baseline.stdout).toBe(0);
+    expect(json(baseline.stdout).report.findings.map((finding: any) => finding.rule_id))
+      .toContain("budget.pr-scope-circuit-breaker");
+
+    writeRuleOverride(repo.cwd, "budget.pr-scope-circuit-breaker", {
+      enabled: false,
+      lifecycle: "shadow",
+      reason: "original common-dir override must still apply",
+    });
+    const stateBefore = snapshotSegState(repo.cwd);
+    const overridden = await review();
+    expect(overridden.status, overridden.stderr || overridden.stdout).toBe(0);
+    expect(json(overridden.stdout).report.findings.map((finding: any) => finding.rule_id))
+      .not.toContain("budget.pr-scope-circuit-breaker");
+    expect(snapshotSegState(repo.cwd)).toEqual(stateBefore);
+    expect(hasCommit(repo.cwd, head)).toBe(false);
+  }, 45000);
+
+  it.each(["head", "base"] as const)("fails closed when fetched %s OID differs from the API binding", async (mismatchedSide) => {
+    const { base, head, source, origin } = objectFixture();
+    source.write("src/other.ts", "export const other = true;\n");
+    const other = source.commitAll("different remote commit");
+    if (mismatchedSide === "head") {
+      git(source.cwd, ["push", "--quiet", "--force", origin, `${other}:refs/pull/123/head`]);
+    }
+    const repo = sandbox();
+    git(repo.cwd, ["remote", "add", "origin", origin]);
+    const tempBefore = temporaryObjectDirs();
+    const mock = await mockPull({
+      head,
+      base: mismatchedSide === "base" ? other : base,
+      queueStatus: 503,
+    });
+
+    for (const strict of [false, true]) {
+      const result = await run([
+        "review-lens", "--pr", "123", "--repo", "acme/widgets", "--github-api", mock.api,
+        "--cwd", repo.cwd, "--format", "json",
+        ...(strict ? ["--strict-self-check"] : []),
+      ], repo.cwd);
+      expect(result.status, result.stderr || result.stdout).toBe(strict ? 1 : 0);
+      expect(json(result.stdout).error.code).toBe("pr_object_mismatch");
+    }
+    expect(temporaryObjectDirs()).toEqual(tempBefore);
+  }, 30000);
+
+  it("reports sanitized fetch failures with default exit 0 and strict nonzero semantics", async () => {
+    const repo = sandbox();
+    const base = repo.head();
+    const head = "d".repeat(40);
+    const missingRoot = temporaryPath("seg-pr-fetch-failure-");
+    const origin = join(missingRoot, "super-secret-token", "repo.git");
+    git(repo.cwd, ["remote", "add", "origin", origin]);
+    const tempBefore = temporaryObjectDirs();
+    const mock = await mockPull({ head, base, queueStatus: 503 });
+
+    for (const strict of [false, true]) {
+      const result = await run([
+        "review-lens", "--pr", "123", "--repo", "acme/widgets", "--github-api", mock.api,
+        "--cwd", repo.cwd, "--format", "json",
+        ...(strict ? ["--strict-self-check"] : []),
+      ], repo.cwd, { GITHUB_TOKEN: "super-secret-token" });
+
+      expect(result.status, result.stderr || result.stdout).toBe(strict ? 1 : 0);
+      const output = json(result.stdout);
+      expect(output.analysis_status).toBe("input_error");
+      expect(output.error.code).toBe("pr_fetch_failed");
+      expect(output.error.message).toContain("refs/pull/123/head");
+      expect(result.stdout + result.stderr).not.toContain("super-secret-token");
+    }
+    expect(temporaryObjectDirs()).toEqual(tempBefore);
   }, 30000);
 });
 

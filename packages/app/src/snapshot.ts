@@ -82,9 +82,10 @@ function resolveExpected(cwd: string, oid: string | undefined): string | null {
 }
 
 export function inspectSnapshot(request: SnapshotRequest): SnapshotResult {
-  const { cwd } = request;
+  const { cwd: requestCwd } = request;
+  const cwd = request.objectCwd ?? requestCwd;
   const targetKind = request.targetKind ?? "commit";
-  const repository = normalizeRepository(request.repository, cwd);
+  const repository = normalizeRepository(request.repository, requestCwd);
   const problems: SnapshotProblem[] = [];
   const missing = new Set<string>();
 
@@ -190,22 +191,6 @@ export function inspectSnapshot(request: SnapshotRequest): SnapshotResult {
       problems.push({
         code: "head_binding_mismatch",
         message: `remote PR head ${request.remotePrHeadOid} does not match ${actual ?? "unresolved target"}`,
-      });
-    }
-  }
-
-  if (targetKind === "remote_pr_head") {
-    try {
-      if (runGit(cwd, ["status", "--porcelain"]).length > 0) {
-        problems.push({
-          code: "dirty_worktree_for_remote",
-          message: "remote_pr_head requires a clean local worktree; commit or stash local changes",
-        });
-      }
-    } catch {
-      problems.push({
-        code: "dirty_worktree_for_remote",
-        message: "cannot verify that the local worktree is clean for remote_pr_head",
       });
     }
   }

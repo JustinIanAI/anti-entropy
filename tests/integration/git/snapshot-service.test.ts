@@ -136,8 +136,8 @@ describe("Base-Trusted configuration", () => {
   });
 });
 
-describe("remote head binding and clean remote snapshots", () => {
-  it.each(["expectedHeadOid", "remotePrHeadOid"])("rejects local HEAD drift through %s", (field) => {
+describe("remote head binding and worktree-independent snapshots", () => {
+  it.each(["expectedHeadOid", "remotePrHeadOid"])("rejects an explicit OID mismatch through %s", (field) => {
     const sandbox = new GitSandbox();
     const previous = sandbox.head();
     sandbox.write("next.txt", "next\n");
@@ -151,16 +151,23 @@ describe("remote head binding and clean remote snapshots", () => {
     expect(report.snapshot.target_content_oid).toBe(current);
   });
 
-  it("rejects a dirty worktree when reviewing a remote PR head", () => {
+  it("allows a dirty worktree and different local HEAD when the immutable remote target is available", () => {
     const sandbox = new GitSandbox();
-    const head = sandbox.head();
+    const base = sandbox.head();
+    sandbox.write("src/next.ts", "export const next = true;\n");
+    const target = sandbox.commitAll("remote target");
+    git(sandbox.cwd, ["checkout", "--detach", "--quiet", base]);
     sandbox.write("README.md", "dirty\n");
     const result = inspectSnapshot({
-      ...request(sandbox),
+      ...request(sandbox, base),
       targetKind: "remote_pr_head",
-      remotePrHeadOid: head,
+      targetOid: target,
+      remotePrHeadOid: target,
     });
-    const report = inputError(result);
-    expect(JSON.stringify(report)).toContain("dirty_worktree_for_remote");
+    expect(result.ok, result.ok ? "" : JSON.stringify(result.problems)).toBe(true);
+    if (!result.ok) return;
+    expect(result.snapshot.target_content_oid).toBe(target);
+    expect(git(sandbox.cwd, ["rev-parse", "HEAD"])).toBe(base);
+    expect(git(sandbox.cwd, ["status", "--porcelain"])).toContain("README.md");
   });
 });
