@@ -55,7 +55,7 @@ function localObjectsReady(cwd: string, binding: PullRequestObjectBinding): bool
   }
 }
 
-function safeOriginUrl(origin: string): string {
+export function safeOriginUrl(origin: string): string {
   let value = origin.trim();
   for (const token of [process.env.GITHUB_TOKEN, process.env.GH_TOKEN]) {
     if (token && token.length >= 4) value = value.split(token).join("[REDACTED_TOKEN]");
@@ -64,6 +64,8 @@ function safeOriginUrl(origin: string): string {
     const url = new URL(value);
     url.username = "";
     url.password = "";
+    url.search = "";
+    url.hash = "";
     return url.toString();
   } catch {
     return value;

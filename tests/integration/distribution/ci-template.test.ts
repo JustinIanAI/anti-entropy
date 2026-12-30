@@ -14,7 +14,8 @@ describe("T23A-5 GitHub PR artifact workflow", () => {
     expect(workflow.permissions).toEqual({ contents: "read", "pull-requests": "read" });
 
     const steps = workflow.jobs.review.steps as any[];
-    expect(steps.some((step) => step.uses === "actions/checkout@v4")).toBe(true);
+    const checkout = steps.find((step) => step.uses === "actions/checkout@v4");
+    expect(checkout.with?.["fetch-depth"]).toBe(0);
     const setupNode = steps.find((step) => step.uses === "actions/setup-node@v4");
     expect(setupNode.with["node-version"]).toBe(22);
     expect(steps.some((step) => step.uses === "actions/upload-artifact@v4" && step.if === "always()")).toBe(true);

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { GitSandbox, cleanupSandboxes, git, snapshotSegState } from "../git/helpers.js";
 import { writeVerificationCache } from "../../../packages/infra/src/verification-cache.js";
 import { writeRuleOverride } from "@seg/infra";
+import { safeOriginUrl } from "../../../packages/infra/src/git/remote.js";
 
 const root = resolve(import.meta.dirname, "../../..");
 const sourceCli = resolve(root, "packages/surfaces/src/cli/seg.ts");
@@ -484,6 +485,12 @@ describe("T23A-3 isolated PR object fetching", () => {
     }
     expect(temporaryObjectDirs()).toEqual(tempBefore);
   }, 30000);
+
+  it("removes userinfo, query and fragment credentials from temporary fetch origins", () => {
+    expect(safeOriginUrl(
+      "https://x-access-token:user-secret@github.com/acme/widgets.git?access_token=query-secret#fragment-secret",
+    )).toBe("https://github.com/acme/widgets.git");
+  });
 
   it("does not echo a credential-bearing --remote value when its URL cannot be read", async () => {
     const repo = sandbox();
