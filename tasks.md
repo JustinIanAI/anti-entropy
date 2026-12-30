@@ -97,9 +97,9 @@
 - [x] T23A-5 CI 报告产物与接入文档
   - 验证：workflow 权限/固定版本/单次分析/同源 Markdown/always 产物及隐藏文件上传断言通过；全量 465 passed、6 skipped，typecheck/build/schema/skills/arch 通过；四 tarball consumer 验证 JSON/Markdown/stderr；按用户决定删除专项守卫和专有 receipt CLI/适配器，仅保留测试样本；审查范围 `8a0897e028d39ef959e9416c577a332700ebe25d...ce80f8a62423844b8d82796ab641ffa1a4954475`，结论 PROCEED，未运行 hosted Actions、未 npm publish
   - 状态：✅
-- [ ] T23A-6 全量验收、隔离 strict self-check 与交付证据
-  - 验证：待全量测试、verify:m0、性能、package 和隔离副本证据；外部 cohort 不因此解除阻塞
-  - 状态：⏳
+- [x] T23A-6 全量验收、隔离 strict self-check 与交付证据
+  - 验证：verify:m0 通过，465 passed、6 skipped（真实回放默认 skip）；performance:m0 与 preflight 通过（本机 formal/warm/cold P95 1.137/27.949/190.322ms，preflight P95 5.664ms）；四 tarball consumer 通过；`9eb1e49` 临时 detached worktree 的 npm ci/build/strict self-check 通过且构建后 clean；两个历史跟踪的 `.trae` 文件已仅从索引移除，最终 PR 不含研究 reports 或用户未提交改写；审查范围 `e7a579625bdd6413b9dadfd57c266b2aaf381598...9eb1e49185c4b8629d71683b579d28bbddc94a3a`，整体 `cf128f3...9eb1e49` 复核 PROCEED；未运行最终 SHA 的 hosted Actions、未 npm publish；外部 cohort 不因此解除阻塞
+  - 状态：✅
 - [ ] T23 Q1–Q6、Cohort A–D 与最终发布验收
   - 验证：默认 428/428 通过（5 个真实回放默认 skip，合计 433 项），显式启用全部真实回放时 433/433 通过，含 #124/#136 与 #235 固定 revision；`q:m0` 的 Q1–Q6 离线套件全绿，typecheck/build/schema/skills/arch/self-test 通过；142 文件、15254 LOC、最大 299 行；formal/warm/cold CLI 与 queue benchmark 通过（本次 synthetic queue total P95 2.096ms），优化后本机 preflight service P95 6.66ms，Node 22.22.0 的 GitHub Actions run 52519800971 全绿（0ca6e25，含 SQLite/并发/dist 性能）；补齐 claude/codex/antigravity/cursor/generic 五宿主显式 target 安装测试；跨 PR clone 补充实现及严格真实回放经独立复审 `dea0d7e...bc09fac` PROCEED；后续队列身份/引用绑定/当前 PR 合并/混合证据/逐页 ETag 与分页上限经 `d50136e...a0361cd` 多轮阻断修复后 G1–G6 PROCEED，最终显式真实回放 `failures=[]`、20/20、337 functions、108 candidates、边与队列确定性均为 true
   - 补充验证：`493b93e` 上默认 `verify:m0` 为 64 files passed/2 skipped、441 tests passed/6 skipped，build 与 9 项 self-test 通过；`q:m0` Q1–Q6 全 PASS（本轮 queue total P95 2.253ms，复审独立复测 3.141ms）；显式真实环境全量 `npm test` 为 66 files、447/447 tests 通过，`/tmp/seg-real-pr-replay-final-r3.json` 的 failures=[]、20/20 clone cohort、337 functions、108 candidate edges、顺序确定且 `actual_rework_avoided=0`。arch guard 为 142 files、15310 LOC、最大文件 299 行，未放宽 300 行硬限制。完整范围 `a13b160...493b93e` 经独立 entropy-reviewer 复审为 G1–G6 PROCEED。`3b0483d` 上再次通过 `verify:m0` 与显式 `npm test` 447/447；strict 真实回放使用临时 `/tmp` alternate 对象库，31 expected/31 passed/0 unavailable/0 failed，summary `/tmp/seg-real-pr-replay-strict-r6.json`，增量 `954acb9...3b0483d` 复审 PROCEED。该结论仅覆盖上述离线范围，不解除外部运营准出阻塞
