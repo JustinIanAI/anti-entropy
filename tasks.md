@@ -85,9 +85,9 @@
 - [x] T23A-1 `seg init`、可选 capabilities/budgets 与默认 HEAD 配置基线
   - 验证：strict TDD 覆盖 init/空层/可选配置/HEAD/symlink；独立全量 453 passed、6 skipped，typecheck/schema/arch 通过；复审范围 `3da95fcc9a2896a7a20560ec6a55ac09f5d53cad...7da268aadc6acfd129f61a8025690d3fd3d986bf`，结论 PROCEED
   - 状态：✅
-- [ ] T23A-2 试用预览与仓库内限制性 review 策略
-  - 验证：待 strict TDD、契约/缓存/PR base 回归和独立 entropy-reviewer PROCEED
-  - 状态：⏳
+- [x] T23A-2 试用预览与仓库内限制性 review 策略
+  - 验证：strict TDD 覆盖预览过滤、trusted disabled、缓存、PR base/head、完整性缺口、三根因上限、非法/不可读配置及 trial 前后 common-dir/收据状态；全量 465 passed、6 skipped，typecheck/schema/arch 通过；审查范围 `77a82803af44782abd1f92d0c7f93a27b5b7e60f...a5115a073b94ee69a4d9449ce760f54adb8b16f2`，结论 PROCEED；完整性隐藏与验收矩阵两项阻断已修复并复审
+  - 状态：✅
 - [ ] T23A-3 远端 PR 去本地 HEAD/清洁限制与临时 bare 补取
   - 验证：待 strict TDD、原工作树不变/精确 OID/失败清理回归和独立 entropy-reviewer PROCEED
   - 状态：⏳
