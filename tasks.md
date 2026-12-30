@@ -82,6 +82,24 @@
 - [x] T22 高频现象指纹与只读 Playbook 目录
   - 验证：400/400 通过（5 个真实回放默认 skip），typecheck/build/schema/skills/arch/diff-check 通过；14 个通用条目显式覆盖 24 条规则，未知现象稳定回退；跨 PR/不同 target 指纹一致，preserve 合并且槽位符合协议；`playbook list/show` 构建后 CLI 通过，无网络、改码或样本私密数据
   - 状态：✅
+- [ ] T23A-1 `seg init`、可选 capabilities/budgets 与默认 HEAD 配置基线
+  - 验证：待 strict TDD、聚焦回归和独立 entropy-reviewer PROCEED
+  - 状态：⏳
+- [ ] T23A-2 试用预览与仓库内限制性 review 策略
+  - 验证：待 strict TDD、契约/缓存/PR base 回归和独立 entropy-reviewer PROCEED
+  - 状态：⏳
+- [ ] T23A-3 远端 PR 去本地 HEAD/清洁限制与临时 bare 补取
+  - 验证：待 strict TDD、原工作树不变/精确 OID/失败清理回归和独立 entropy-reviewer PROCEED
+  - 状态：⏳
+- [ ] T23A-4 可发布包元数据、运行时资产与 tarball 独立安装
+  - 验证：待 package contract、实际 consumer 安装和独立 entropy-reviewer PROCEED
+  - 状态：⏳
+- [ ] T23A-5 CI 报告产物、接入文档与 LoopX-free 依赖守卫
+  - 验证：待 workflow 契约、文档/负向 fixture 和独立 entropy-reviewer PROCEED
+  - 状态：⏳
+- [ ] T23A-6 全量验收、隔离 strict self-check 与交付证据
+  - 验证：待全量测试、verify:m0、性能、package 和隔离副本证据；外部 cohort 不因此解除阻塞
+  - 状态：⏳
 - [ ] T23 Q1–Q6、Cohort A–D 与最终发布验收
   - 验证：默认 428/428 通过（5 个真实回放默认 skip，合计 433 项），显式启用全部真实回放时 433/433 通过，含 #124/#136 与 #235 固定 revision；`q:m0` 的 Q1–Q6 离线套件全绿，typecheck/build/schema/skills/arch/self-test 通过；142 文件、15254 LOC、最大 299 行；formal/warm/cold CLI 与 queue benchmark 通过（本次 synthetic queue total P95 2.096ms），优化后本机 preflight service P95 6.66ms，Node 22.22.0 的 GitHub Actions run 52519800971 全绿（0ca6e25，含 SQLite/并发/dist 性能）；补齐 claude/codex/antigravity/cursor/generic 五宿主显式 target 安装测试；跨 PR clone 补充实现及严格真实回放经独立复审 `dea0d7e...bc09fac` PROCEED；后续队列身份/引用绑定/当前 PR 合并/混合证据/逐页 ETag 与分页上限经 `d50136e...a0361cd` 多轮阻断修复后 G1–G6 PROCEED，最终显式真实回放 `failures=[]`、20/20、337 functions、108 candidates、边与队列确定性均为 true
   - 补充验证：`493b93e` 上默认 `verify:m0` 为 64 files passed/2 skipped、441 tests passed/6 skipped，build 与 9 项 self-test 通过；`q:m0` Q1–Q6 全 PASS（本轮 queue total P95 2.253ms，复审独立复测 3.141ms）；显式真实环境全量 `npm test` 为 66 files、447/447 tests 通过，`/tmp/seg-real-pr-replay-final-r3.json` 的 failures=[]、20/20 clone cohort、337 functions、108 candidate edges、顺序确定且 `actual_rework_avoided=0`。arch guard 为 142 files、15310 LOC、最大文件 299 行，未放宽 300 行硬限制。完整范围 `a13b160...493b93e` 经独立 entropy-reviewer 复审为 G1–G6 PROCEED。`3b0483d` 上再次通过 `verify:m0` 与显式 `npm test` 447/447；strict 真实回放使用临时 `/tmp` alternate 对象库，31 expected/31 passed/0 unavailable/0 failed，summary `/tmp/seg-real-pr-replay-strict-r6.json`，增量 `954acb9...3b0483d` 复审 PROCEED。该结论仅覆盖上述离线范围，不解除外部运营准出阻塞
