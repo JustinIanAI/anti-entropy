@@ -91,9 +91,9 @@
 - [x] T23A-3 远端 PR 去本地 HEAD/清洁限制与临时 bare 补取
   - 验证：strict TDD 覆盖新本地 HEAD/dirty 保留、缺对象隔离补取、原 refs/FETCH_HEAD/对象/工作树不变、原仓 override 与 common-dir 状态、head/base OID mismatch、fetch 失败/remote 凭据脱敏及 finally 清理；全量 471 passed、6 skipped，typecheck/build/schema/skills/arch 通过；审查范围 `d43e021446b873895d77fdfaa193f01cc7f8f6ba...2f3c818e218913989336e4ea4d97a1dba78a9e26`，首轮凭据回显阻断已修复并复审 PROCEED
   - 状态：✅
-- [ ] T23A-4 可发布包元数据、运行时资产与 tarball 独立安装
-  - 验证：待 package contract、实际 consumer 安装和独立 entropy-reviewer PROCEED
-  - 状态：⏳
+- [x] T23A-4 可发布包元数据、运行时资产与 tarball 独立安装
+  - 验证：package contract 先 RED 后 GREEN；全量 474 passed、6 skipped，typecheck/schema/skills/arch 通过；四包实际 pack，系统临时 consumer 使用本地 tgz overrides 安装，help/init/HEAD check/schemas/3 skills 通过，并在 `98fd4bf1` 干净 detached worktree 的 `npm ci` 后复验；审查范围 `42b4731e654017891eeb1733a457851dfd768b68...98fd4bf1e3cc209334d0a1a93aae2179c54e83d6`，结论 PROCEED，未执行 npm publish
+  - 状态：✅
 - [ ] T23A-5 CI 报告产物、接入文档与 LoopX-free 依赖守卫
   - 验证：待 workflow 契约、文档/负向 fixture 和独立 entropy-reviewer PROCEED
   - 状态：⏳
