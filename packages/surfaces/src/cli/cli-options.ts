@@ -72,6 +72,7 @@ export function parseCliOptions(argv: string[]) {
       "with-git-hooks": { type: "boolean", default: false },
       "strict-self-check": { type: "boolean", default: false },
       strict: { type: "boolean", default: false },
+      trial: { type: "boolean", default: false },
       "level-b": { type: "boolean", default: false },
       "lang-level-b": { type: "boolean", default: false },
       help: { type: "boolean", default: false },

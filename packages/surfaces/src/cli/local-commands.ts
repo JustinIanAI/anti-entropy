@@ -33,7 +33,7 @@ export async function runReviewLens(parsed: ParsedCli): Promise<number> {
   const { parseLocalReviewInput, projectReviewComment } = await import("@seg/app");
   const cwd = values.cwd ?? process.cwd();
   const report = parseLocalReviewInput(readInput(cwd, values.input));
-  const projection = projectReviewComment(report);
+  const projection = projectReviewComment(report, 3, { includeShadowPreview: values.trial === true });
   if (values.format === "markdown-comment") {
     process.stdout.write(`${projection.markdown}\n`);
     return 0;

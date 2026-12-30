@@ -132,7 +132,10 @@ export async function runPullRequestReview(parsed: ParsedCli, pr: number): Promi
       `PR #${pr} head changed from ${pull.head_oid} to ${confirmation.head_oid} during analysis; no local fallback was used`,
     );
   }
-  const projection = projectReviewComment(report);
+  const projection = projectReviewComment(report, 3, {
+    includeShadowPreview: values.trial === true || inspected.config.review.comment?.include_shadow_preview === true,
+    previewRuleIds: inspected.config.review.comment?.preview_rule_ids,
+  });
   const changeId = `gh:pr:${pr}`;
   const queueComparison = {
     pr_number: pr,

@@ -28,6 +28,68 @@
     }
   ],
   "$defs": {
+    "reviewCommentProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root_causes",
+        "omitted_root_cause_ids",
+        "omitted_root_causes",
+        "markdown"
+      ],
+      "properties": {
+        "root_causes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rootCauseNode"
+          }
+        },
+        "omitted_root_cause_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "omitted_root_causes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "root_cause_id",
+              "reason"
+            ],
+            "properties": {
+              "root_cause_id": {
+                "type": "string"
+              },
+              "reason": {
+                "enum": [
+                  "rule_not_advisory",
+                  "rule_not_in_preview",
+                  "comment_limit"
+                ]
+              }
+            }
+          }
+        },
+        "presentation_mode": {
+          "enum": [
+            "advisory_only",
+            "trial"
+          ]
+        },
+        "trial_root_cause_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "markdown": {
+          "type": "string"
+        }
+      }
+    },
     "nonEmptyString": {
       "type": "string",
       "minLength": 1

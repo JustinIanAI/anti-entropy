@@ -36,6 +36,17 @@ describe("verification cache identity", () => {
     expect(createVerificationCacheKey({ ...request, config: { architecture: { layers: [{ id: "x" }] } } })).not.toBe(key);
     expect(createVerificationCacheKey({
       ...request,
+      config: {
+        ...request.config,
+        review: {
+          schema_version: "seg_review_v1",
+          comment: { include_shadow_preview: true },
+          disabled_rules: [],
+        },
+      },
+    })).not.toBe(key);
+    expect(createVerificationCacheKey({
+      ...request,
       ruleVersions: { "arch.forbidden-layer-import": "1.0.1" },
     })).not.toBe(key);
     expect(createVerificationCacheKey({

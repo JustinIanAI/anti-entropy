@@ -44,9 +44,9 @@ describe("executable protocol schemas", () => {
     }
   });
 
-  it("accepts all three documented .seg configuration examples", () => {
-    const files = ["seg-architecture-v1", "seg-capabilities-v1", "seg-budgets-v1"];
-    expect(yamlBlocks).toHaveLength(3);
+  it("accepts all four documented .seg configuration examples", () => {
+    const files = ["seg-architecture-v1", "seg-capabilities-v1", "seg-budgets-v1", "seg-review-v1"];
+    expect(yamlBlocks).toHaveLength(4);
     yamlBlocks.forEach((example, index) => {
       const schema = JSON.parse(readFileSync(resolve(root, `schemas/${files[index]}.schema.json`), "utf8"));
       const validate = ajv.getSchema(schema.$id) ?? ajv.compile(schema);
@@ -54,12 +54,12 @@ describe("executable protocol schemas", () => {
     });
   });
 
-  it.each(["seg-architecture-v1", "seg-capabilities-v1", "seg-budgets-v1"])(
+  it.each(["seg-architecture-v1", "seg-capabilities-v1", "seg-budgets-v1", "seg-review-v1"])(
     "rejects unknown versions and fields in %s config",
     (name) => {
       const schema = JSON.parse(readFileSync(resolve(root, `schemas/${name}.schema.json`), "utf8"));
       const validate = ajv.getSchema(schema.$id) ?? ajv.compile(schema);
-      const example = structuredClone(yamlBlocks[["seg-architecture-v1", "seg-capabilities-v1", "seg-budgets-v1"].indexOf(name)]);
+      const example = structuredClone(yamlBlocks[["seg-architecture-v1", "seg-capabilities-v1", "seg-budgets-v1", "seg-review-v1"].indexOf(name)]);
       expect(validate({ ...example, schema_version: "unknown" })).toBe(false);
       expect(validate({ ...example, unknown_setting: true })).toBe(false);
     },
