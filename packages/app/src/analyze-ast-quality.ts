@@ -96,9 +96,9 @@ export async function analyzeAstQuality(request: AnalyzeAstQualityRequest): Prom
   };
 
   const options: CloneQueryOptions = {
-    minJaccard: request.options?.minJaccard ?? 0.55,
+    minJaccard: request.options?.minJaccard ?? 0.65,
     minOtherFiles: request.options?.minOtherFiles ?? 2,
-    minGrams: request.options?.minGrams ?? 12,
+    minGrams: request.options?.minGrams ?? 32,
     bands: request.options?.minHashBands ?? 16,
     rows: request.options?.minHashRows ?? 4,
   };
@@ -130,17 +130,20 @@ export async function analyzeAstQuality(request: AnalyzeAstQualityRequest): Prom
     targetFilesCount += 1;
     targetFunctionsCount += file.parsed.functions.length;
 
-    let beforeRaw: Set<string> | undefined;
-    if (request.diffBaseOid) {
-      const base = await loadBase(oldPathByTarget.get(path) ?? path);
-      if (base) {
-        beforeRaw = new Set(base.parsed.functions.map((fn) =>
-          `${fn.name ?? ""}\0${base.source.slice(fn.node.startIndex, fn.node.endIndex)}`));
+    const testFile = isTestPath(file.path);
+    if (!testFile) {
+      let beforeRaw: Set<string> | undefined;
+      if (request.diffBaseOid) {
+        const base = await loadBase(oldPathByTarget.get(path) ?? path);
+        if (base) {
+          beforeRaw = new Set(base.parsed.functions.map((fn) =>
+            `${fn.name ?? ""}\0${base.source.slice(fn.node.startIndex, fn.node.endIndex)}`));
+        }
       }
+      eligibleFunctions += registerChangedFunctions(queryIndex, file, beforeRaw, options);
     }
-    eligibleFunctions += registerChangedFunctions(queryIndex, file, beforeRaw, options);
 
-    if (isTestPath(file.path)) {
+    if (testFile) {
       for (const issue of inspectTestFile(file.parsed, file.source)) {
         findings.push(astFinding({
           ruleId: "verify.stateless-mock-or-empty-test",
@@ -172,6 +175,7 @@ export async function analyzeAstQuality(request: AnalyzeAstQualityRequest): Prom
 
   if (queryIndex.queries.length > 0) {
     for (const file of changedFiles.values()) {
+      if (isTestPath(file.path)) continue;
       matchFileAgainstQueries(file, queryIndex, options);
     }
   }
@@ -179,9 +183,9 @@ export async function analyzeAstQuality(request: AnalyzeAstQualityRequest): Prom
   baseCache.clear();
 
   if (queryIndex.queries.length > 0) {
-    const unchangedEntries = astEntries.filter(([path]) => !changedPaths.has(path));
+    const unchangedEntries = astEntries.filter(([path]) => !changedPaths.has(path) && !isTestPath(path));
     const useBlobIndex = (request.useBlobIndex ?? (request.oracle === undefined))
-      && options.minGrams === 12
+      && options.minGrams === 32
       && options.bands === 16
       && options.rows === 4;
     const scanned = await scanUnchangedCorpus({
