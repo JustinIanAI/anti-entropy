@@ -223,4 +223,37 @@ describe("AST clone candidates", () => {
     expect(parsedPaths).not.toContain("src/unrelated.ts");
     expect(parsedPaths).not.toContain("src/unrelated.js");
   });
+
+  it("does not emit boilerplate-clone-wave for test helpers or use test files as clone corpus", async () => {
+    const sandbox = new GitSandbox(false);
+    writeSegConfig(sandbox);
+    sandbox.write("tests/helper-a.test.ts", cloneSource(0));
+    sandbox.write("tests/helper-b.test.ts", cloneSource(1));
+    sandbox.write("tests/helper-c.test.ts", cloneSource(2));
+    const base = sandbox.commitAll("test helpers");
+
+    sandbox.write("tests/helper-d.test.ts", cloneSource(3));
+    sandbox.write("src/prod-only.ts", cloneSource(4));
+    const target = sandbox.commitAll("add test and single prod file");
+
+    const result = await analyzeAstQuality(request(sandbox, base, target, ["tests/helper-d.test.ts", "src/prod-only.ts"]));
+    expect(result.findings.filter((finding) => finding.rule_id === "cluster.boilerplate-clone-wave")).toEqual([]);
+  });
+
+  it("collapses multi-line Python concatenated string constant getters instead of flagging them as clone waves", async () => {
+    const sandbox = new GitSandbox(false);
+    writeSegConfig(sandbox);
+    const makePrompt = (tag: string) =>
+      `def prompt_${tag}() -> str:\n    return (\n        "Line one for ${tag} "\n        "line two for ${tag} "\n        "line three for ${tag} "\n        "line four for ${tag} "\n        "line five for ${tag} "\n        "line six for ${tag} "\n        "line seven for ${tag}"\n    )\n`;
+    sandbox.write("src/prompt_a.py", makePrompt("a"));
+    sandbox.write("src/prompt_b.py", makePrompt("b"));
+    sandbox.write("src/prompt_c.py", makePrompt("c"));
+    const base = sandbox.commitAll("string prompt getters");
+
+    sandbox.write("src/prompt_d.py", makePrompt("d"));
+    const target = sandbox.commitAll("add fourth prompt getter");
+
+    const result = await analyzeAstQuality(request(sandbox, base, target, ["src/prompt_d.py"]));
+    expect(result.findings.filter((finding) => finding.rule_id === "cluster.boilerplate-clone-wave")).toEqual([]);
+  });
 });

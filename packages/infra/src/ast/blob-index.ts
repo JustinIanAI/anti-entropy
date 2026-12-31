@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 let sqlite: typeof import("node:sqlite") | undefined;
 
 const INDEX_FILE = "ast-index.db";
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 4;
 const SQL_CHUNK = 400;
 
 export interface IndexedBlobMeta {

@@ -3,7 +3,7 @@ import type { AstFunction, AstNode } from "@seg/core";
 const IDENTIFIER = /(?:^|_)identifier$|identifier/i;
 const LITERAL_TYPES = new Set([
   "number", "integer", "float", "string_fragment", "string_content", "escape_sequence",
-  "regex_pattern", "true", "false", "null", "none", "undefined",
+  "concatenated_string", "regex_pattern", "true", "false", "null", "none", "undefined",
 ]);
 
 function textOf(source: string, node: AstNode): string {
