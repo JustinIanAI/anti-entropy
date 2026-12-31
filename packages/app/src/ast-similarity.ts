@@ -113,3 +113,42 @@ export function jaccardSimilarity(left: ReadonlySet<string>, right: ReadonlySet<
   for (const value of left) if (right.has(value)) intersection += 1;
   return intersection / (left.size + right.size - intersection);
 }
+
+export function hashGramsSorted(grams: ReadonlySet<string>): Uint32Array {
+  const hashes = new Uint32Array(grams.size);
+  let i = 0;
+  for (const gram of grams) {
+    hashes[i] = hash32(gram, 0);
+    i += 1;
+  }
+  hashes.sort();
+  let unique = 0;
+  for (let j = 0; j < hashes.length; j += 1) {
+    if (j === 0 || hashes[j] !== hashes[j - 1]) {
+      hashes[unique] = hashes[j]!;
+      unique += 1;
+    }
+  }
+  return unique === hashes.length ? hashes : hashes.slice(0, unique);
+}
+
+export function sortedUint32Jaccard(left: Uint32Array, right: Uint32Array): number {
+  if (left.length === 0 && right.length === 0) return 1;
+  let i = 0;
+  let j = 0;
+  let intersection = 0;
+  while (i < left.length && j < right.length) {
+    const a = left[i]!;
+    const b = right[j]!;
+    if (a === b) {
+      intersection += 1;
+      i += 1;
+      j += 1;
+    } else if (a < b) {
+      i += 1;
+    } else {
+      j += 1;
+    }
+  }
+  return intersection / (left.length + right.length - intersection);
+}

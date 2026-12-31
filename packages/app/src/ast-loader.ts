@@ -5,6 +5,7 @@ import type { AstSourceFile } from "./ast-types.js";
 export interface AstLoadResult {
   file?: AstSourceFile;
   errorCode?: string;
+  errorMessage?: string;
 }
 
 export function astErrorCode(error: unknown): string {
@@ -36,9 +37,10 @@ export async function loadAstGitFile(input: {
     source = new TextDecoder("utf-8", { fatal: true }).decode(raw);
   } catch (error) {
     const code = "decode_error";
+    const errorMessage = error instanceof Error ? error.message : String(error);
     input.notMeasured.push(`${prefix}:${input.path}:${code}`);
     input.onParseError(code, error, input.path, input.base === true);
-    return { errorCode: code };
+    return { errorCode: code, errorMessage };
   }
 
   try {
@@ -48,8 +50,9 @@ export async function loadAstGitFile(input: {
     };
   } catch (error) {
     const code = astErrorCode(error);
+    const errorMessage = error instanceof Error ? error.message : String(error);
     input.notMeasured.push(`${prefix}:${input.path}:${code}`);
     input.onParseError(code, error, input.path, input.base === true);
-    return { errorCode: code };
+    return { errorCode: code, errorMessage };
   }
 }

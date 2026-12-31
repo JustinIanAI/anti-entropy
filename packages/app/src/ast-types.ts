@@ -32,6 +32,7 @@ export interface AnalyzeAstQualityRequest {
   changes?: readonly AstPathChange[];
   options?: AstQualityOptions;
   oracle?: import("@seg/core").AstOraclePort;
+  useBlobIndex?: boolean;
 }
 
 export interface AstQualityAnalysis {
