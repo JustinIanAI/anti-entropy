@@ -91,7 +91,12 @@ export async function scanUnchangedCorpus(input: {
         continue;
       }
 
-      const cached = blobIndex.lookupBlobs(lang, langEntries.map(([, e]) => e.oid));
+      let cached: ReturnType<typeof blobIndex.lookupBlobs>;
+      try {
+        cached = blobIndex.lookupBlobs(lang, langEntries.map(([, e]) => e.oid));
+      } catch {
+        cached = new Map();
+      }
       const indexedByOid = new Map<string, Array<[string, GitTreeEntry]>>();
       const unindexedEntries: Array<[string, GitTreeEntry]> = [];
 
@@ -120,12 +125,22 @@ export async function scanUnchangedCorpus(input: {
       }
 
       if (indexedByOid.size > 0) {
-        const candidates = blobIndex.queryCandidateFunctions(
-          lang,
-          queryKeys,
-          new Set(indexedByOid.keys()),
-        );
-        matchIndexedCandidates(candidates, indexedByOid, input.queryIndex, input.options);
+        try {
+          const candidates = blobIndex.queryCandidateFunctions(
+            lang,
+            queryKeys,
+            new Set(indexedByOid.keys()),
+          );
+          matchIndexedCandidates(candidates, indexedByOid, input.queryIndex, input.options);
+        } catch {
+          for (const pairs of indexedByOid.values()) {
+            for (const pair of pairs) {
+              targetFiles -= 1;
+              targetFunctions -= cached.get(pair[1].oid)?.functionCount ?? 0;
+              unindexedEntries.push(pair);
+            }
+          }
+        }
       }
 
       for (let i = 0; i < unindexedEntries.length; i += BATCH_SIZE) {
