@@ -147,4 +147,93 @@ describe("review markdown evidence projection", () => {
       "open_pr_queue:open_pr_queue",
     ]);
   });
+
+  it("renders a top-level verdict, module list, and primary-to-related evidence table", () => {
+    const input = report();
+    input.root_causes = [rootCause()];
+    input.findings = [{
+      finding_id: "FINDING-1",
+      fingerprint: "fingerprint-1",
+      rule_id: "cluster.boilerplate-clone-wave",
+      rule_version: "1.0.0",
+      rule_lifecycle: "advisory_review",
+      tree_level: "L2",
+      category: "E4",
+      secondary_categories: [],
+      severity: "S2",
+      basis: "structural_candidate",
+      analysis_method: "deterministic_la",
+      title: "AST clone candidate resembles 2 function(s) across 2 other file(s)",
+      evidence: [
+        {
+          evidence_id: "EVIDENCE-PRIMARY",
+          role: "supporting",
+          kind: "code_symbol",
+          uri: `git:${"c".repeat(40)}:loopx/control_plane/turn_driver/replan.py`,
+          revision: "c".repeat(40),
+          locator: "loopx/control_plane/turn_driver/replan.py:225-233",
+          blob_oid: "e".repeat(40),
+          ast_jaccard: 0.785,
+        },
+        {
+          evidence_id: "EVIDENCE-RELATED",
+          role: "supporting",
+          kind: "code_symbol",
+          uri: `git:${"c".repeat(40)}:loopx/control_plane/goals/cursor.py`,
+          revision: "c".repeat(40),
+          locator: "loopx/control_plane/goals/cursor.py:40-50",
+          blob_oid: "f".repeat(40),
+          ast_jaccard: 0.785,
+        },
+      ],
+      preserve: [],
+    }];
+
+    const projection = projectReviewComment(input);
+    expect(projection.markdown).toContain("### 一、总结论");
+    expect(projection.markdown).toContain("是否存在熵增问题");
+    expect(projection.markdown).toContain("`loopx/control_plane/turn_driver`");
+    expect(projection.markdown).toContain("`loopx/control_plane/goals`");
+    expect(projection.markdown).toContain("| 原始位置 | `loopx/control_plane/turn_driver/replan.py:225-233` |");
+    expect(projection.markdown).toContain("| 关联文件 | `loopx/control_plane/goals/cursor.py:40-50` |");
+    expect(projection.markdown).toContain("78.5%");
+  });
+
+  it("surfaces a readable candidate preview table when shadow findings are not expanded", () => {
+    const input = report();
+    input.root_causes = [rootCause()];
+    input.findings = [{
+      finding_id: "FINDING-1",
+      fingerprint: "fingerprint-1",
+      rule_id: "cluster.boilerplate-clone-wave",
+      rule_version: "1.0.0",
+      rule_lifecycle: "shadow",
+      tree_level: "L2",
+      category: "E4",
+      secondary_categories: [],
+      severity: "S2",
+      basis: "structural_candidate",
+      analysis_method: "deterministic_la",
+      title: "AST clone candidate resembles 3 function(s) across 3 other file(s)",
+      evidence: [{
+        evidence_id: "EVIDENCE-1",
+        role: "supporting",
+        kind: "code_symbol",
+        uri: `git:${"c".repeat(40)}:loopx/control_plane/turn_driver/store.py`,
+        revision: "c".repeat(40),
+        locator: "loopx/control_plane/turn_driver/store.py:10-20",
+        blob_oid: "e".repeat(40),
+        ast_jaccard: 0.812,
+      }],
+      preserve: [],
+    }];
+
+    const projection = projectReviewComment(input);
+    expect(projection.root_causes).toEqual([]);
+    expect(projection.markdown).toContain("no blocking findings");
+    expect(projection.markdown).toContain("不等于 clean");
+    expect(projection.markdown).toContain("### 二、未展开的候选信号速览");
+    expect(projection.markdown).toContain("`loopx/control_plane/turn_driver/store.py:10-20`");
+    expect(projection.markdown).toContain("81.2%");
+  });
 });
