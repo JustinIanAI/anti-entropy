@@ -9,7 +9,6 @@ import {
   diffNameStatus,
   diffNumstat,
   listTreeEntries,
-  readBlobBuffersBatch,
   readTreeEntry,
 } from "@seg/infra";
 import {
@@ -18,6 +17,7 @@ import {
   registerChangedFunctions,
   type CloneQueryOptions,
 } from "./ast-clone-query.js";
+import { scanUnchangedCorpus } from "./ast-corpus-scan.js";
 import { astFinding, appendEvidence } from "./ast-findings.js";
 import { loadAstGitFile } from "./ast-loader.js";
 import { detectNetAssertionDeletion } from "./ast-net-deletion.js";
@@ -31,13 +31,6 @@ import type {
 import { uniqueStrings } from "./l1-findings.js";
 
 const AST_PATH = /\.(?:tsx?|mts|cts|jsx?|mjs|cjs|py)$/i;
-
-function languageFamily(path: string): "python" | "ecmascript" | null {
-  if (/\.py$/i.test(path)) return "python";
-  if (/\.tsx$/i.test(path)) return null;
-  if (/\.(?:[cm]?ts|[cm]?jsx?)$/i.test(path)) return "ecmascript";
-  return null;
-}
 
 function resolveChanges(request: AnalyzeAstQualityRequest, targetPaths: string[]): AstPathChange[] {
   if (request.changes) return [...request.changes];
@@ -186,35 +179,24 @@ export async function analyzeAstQuality(request: AnalyzeAstQualityRequest): Prom
   baseCache.clear();
 
   if (queryIndex.queries.length > 0) {
-    const queryFamilies = new Set(
-      queryIndex.queries.map((query) => languageFamily(query.path)).filter((family) => family !== null),
-    );
-    const unchangedEntries = astEntries.filter(([path]) => {
-      if (changedPaths.has(path)) return false;
-      const family = languageFamily(path);
-      return family !== null && queryFamilies.has(family);
+    const unchangedEntries = astEntries.filter(([path]) => !changedPaths.has(path));
+    const useBlobIndex = (request.useBlobIndex ?? (request.oracle === undefined))
+      && options.minGrams === 12
+      && options.bands === 16
+      && options.rows === 4;
+    const scanned = await scanUnchangedCorpus({
+      cwd: request.cwd,
+      targetOid: request.targetOid,
+      entries: unchangedEntries,
+      queryIndex,
+      options,
+      oracle,
+      useBlobIndex,
+      notMeasured,
+      onParseError,
     });
-    const BATCH_SIZE = 128;
-    for (let index = 0; index < unchangedEntries.length; index += BATCH_SIZE) {
-      const chunk = unchangedEntries.slice(index, index + BATCH_SIZE);
-      const batch = readBlobBuffersBatch(request.cwd, chunk.map(([, entry]) => entry.oid));
-      for (const [path, entry] of chunk) {
-        const loaded = await loadAstGitFile({
-          cwd: request.cwd,
-          revision: request.targetOid,
-          path,
-          entry,
-          blobBuffer: batch.get(entry.oid),
-          oracle,
-          notMeasured,
-          onParseError,
-        });
-        if (!loaded.file) continue;
-        targetFilesCount += 1;
-        targetFunctionsCount += loaded.file.parsed.functions.length;
-        matchFileAgainstQueries(loaded.file, queryIndex, options);
-      }
-    }
+    targetFilesCount += scanned.targetFiles;
+    targetFunctionsCount += scanned.targetFunctions;
   }
 
   for (const query of queryIndex.queries) {
