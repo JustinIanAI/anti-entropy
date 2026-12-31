@@ -236,4 +236,39 @@ describe("review markdown evidence projection", () => {
     expect(projection.markdown).toContain("`loopx/control_plane/turn_driver/store.py:10-20`");
     expect(projection.markdown).toContain("81.2%");
   });
+
+  it("formats non-numeric pr_goal_anchor as goal text and keeps evidence tables flush at column 0", () => {
+    const input = report();
+    input.snapshot.pr_goal_anchor = "harden state reads";
+    input.root_causes = [rootCause()];
+    input.findings = [{
+      finding_id: "FINDING-1",
+      fingerprint: "fingerprint-1",
+      rule_id: "dual_owner",
+      rule_version: "1",
+      rule_lifecycle: "advisory_review",
+      tree_level: "L0",
+      category: "duplicate_owner",
+      secondary_categories: [],
+      severity: "S1",
+      basis: "deterministic_fact",
+      analysis_method: "test",
+      title: "two owners",
+      evidence: [{
+        evidence_id: "EVIDENCE-1",
+        role: "supporting",
+        kind: "git_blob",
+        uri: "git:src/state.ts",
+        revision: "c".repeat(40),
+        locator: "src/state.ts:10-14",
+        blob_oid: "e".repeat(40),
+      }],
+      preserve: [],
+    }];
+
+    const projection = projectReviewComment(input);
+    expect(projection.markdown).toContain("目标：harden state reads");
+    expect(projection.markdown).not.toContain("PR #harden state reads");
+    expect(projection.markdown).toContain("\n| 角色 | 文件与行号 | 所属模块 | 相似度 | 审计锚点 |\n");
+  });
 });

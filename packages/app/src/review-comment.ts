@@ -109,22 +109,23 @@ export function projectReviewComment(
       const grayQuestions = grayQuestionsFor(evidence, report);
 
       lines.push(`#### ${index + 1}. [${cause.severity}] ${cause.title} (\`${cause.root_cause_id}\`)${item.trial ? " **[试用预览/未正式晋升]**" : ""}`);
-      lines.push(`   - **问题说明**：${cause.causal_explanation}`);
-      lines.push(`   - **涉及模块**：${causeModules.length > 0 ? causeModules.map((m) => `\`${m}\``).join("、") : "未定位到具体代码模块"}`);
-      lines.push(`   - **收敛目标**：\`${blueprint.canonical_target}\` — ${blueprint.strategy_summary}`);
+      lines.push("");
+      lines.push(`- **问题说明**：${cause.causal_explanation}`);
+      lines.push(`- **涉及模块**：${causeModules.length > 0 ? causeModules.map((m) => `\`${m}\``).join("、") : "未定位到具体代码模块"}`);
+      lines.push(`- **收敛目标**：\`${blueprint.canonical_target}\` — ${blueprint.strategy_summary}`);
       renderEvidenceTable(lines, causeFindings);
-      lines.push("   - **整改步骤**：");
+      lines.push("- **整改步骤**：");
       for (const [stepIndex, step] of blueprint.ordered_steps.entries()) {
-        lines.push(`     ${stepIndex + 1}. ${step}`);
+        lines.push(`  ${stepIndex + 1}. ${step}`);
       }
       if (blueprint.preserve.length > 0) {
-        lines.push(`   - **必须保留**：${blueprint.preserve.map((p) => `\`${p}\``).join("；")}`);
+        lines.push(`- **必须保留**：${blueprint.preserve.map((p) => `\`${p}\``).join("；")}`);
       }
-      lines.push(`   - **退出标准**：${blueprint.formal_exit_assertion}`);
-      lines.push(grayQuestions.length > 0 ? "   - **待确认灰区**：" : "   - **待确认灰区**：无已自动关联项（完整列表见 JSON）");
+      lines.push(`- **退出标准**：${blueprint.formal_exit_assertion}`);
+      lines.push(grayQuestions.length > 0 ? "- **待确认灰区**：" : "- **待确认灰区**：无已自动关联项（完整列表见 JSON）");
       for (const question of grayQuestions) {
         associatedGrayIds.add(question.obligation_id);
-        lines.push(`     - \`${question.obligation_id}\` ${question.question_for_host_llm}（${question.goal_alignment_check}）`);
+        lines.push(`  - \`${question.obligation_id}\` ${question.question_for_host_llm}（${question.goal_alignment_check}）`);
       }
       lines.push("");
     }

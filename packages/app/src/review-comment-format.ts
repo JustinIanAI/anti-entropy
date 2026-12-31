@@ -24,7 +24,7 @@ export function collectModules(anchors: readonly EvidenceAnchor[]): string[] {
 }
 
 function escapeCell(value: string): string {
-  return value.replaceAll("|", "\\|").replaceAll("\n", " ");
+  return value.replaceAll("|", "\\|").replace(/\r?\n/g, " ");
 }
 
 function formatRole(anchor: EvidenceAnchor, isPrimary: boolean): string {
@@ -47,8 +47,9 @@ export function renderVerdictHeader(input: {
   gapsCount: number;
 }): string[] {
   const { report, selectedCount, allTrial, modules, gapsCount } = input;
-  const targetDesc = report.snapshot.pr_goal_anchor
-    ? `PR #${report.snapshot.pr_goal_anchor}`
+  const anchor = report.snapshot.pr_goal_anchor?.trim();
+  const targetDesc = anchor
+    ? (/^\d+$/.test(anchor) ? `PR #${anchor}` : `${report.snapshot.target_kind} · 目标：${anchor}`)
     : report.snapshot.target_kind;
   const shortRev = report.snapshot.target_content_oid
     ? report.snapshot.target_content_oid.slice(0, 10)
@@ -60,7 +61,7 @@ export function renderVerdictHeader(input: {
   } else if (selectedCount > 0 && allTrial) {
     verdict = `🟡 **发现疑似熵增信号（试用预览）**（展开 ${selectedCount} 项候选根因，共 ${report.findings.length} 条证据；规则处于试用阶段，请结合业务语义确认）`;
   } else if (report.findings.length > 0) {
-    verdict = `🟡 **发现 ${report.findings.length} 条候选熵增信号，但未升级为阻塞根因（\`no blocking findings\`）** — 规则当前处于非正式/观察阶段，但这**不等于 clean**。`;
+    verdict = `🟡 **发现 ${report.findings.length} 条候选熵增信号，但未展开为阻塞根因（\`no blocking findings\`）** — 规则当前处于观察阶段或受展开上限限制，但这**不等于 clean**。`;
   } else if (gapsCount > 0) {
     verdict = `⚪ **当前检测范围未发现明确熵增问题（\`no blocking findings\`），但存在 ${gapsCount} 项未测量/数据缺口** — 因此**不等于 clean**。`;
   } else {
@@ -90,13 +91,13 @@ export function renderEvidenceTable(lines: string[], findings: readonly Finding[
     }
   }
   if (rows.length === 0) {
-    lines.push("   - 证据：无已解析锚点（不得视为已证实）");
+    lines.push("- 证据：无已解析锚点（不得视为已证实）");
     return;
   }
-  lines.push("   - **证据定位（原始文件 → 关联文件）**：");
+  lines.push("- **证据定位（原始文件 → 关联文件）**：");
   lines.push("");
-  lines.push("     | 角色 | 文件与行号 | 所属模块 | 相似度 | 审计锚点 |");
-  lines.push("     | --- | --- | --- | ---: | --- |");
+  lines.push("| 角色 | 文件与行号 | 所属模块 | 相似度 | 审计锚点 |");
+  lines.push("| --- | --- | --- | ---: | --- |");
   for (const { anchor, isPrimary } of rows) {
     const filePath = extractPathFromAnchor(anchor);
     const mod = filePath ? `\`${escapeCell(moduleOfPath(filePath))}\`` : "—";
@@ -104,7 +105,7 @@ export function renderEvidenceTable(lines: string[], findings: readonly Finding[
       ? `${(anchor.ast_jaccard * 100).toFixed(1)}%`
       : "—";
     lines.push(
-      `     | ${formatRole(anchor, isPrimary)} | \`${escapeCell(anchor.locator)}\` | ${mod} | ${sim} | ${escapeCell(formatAuditAnchor(anchor))} |`,
+      `| ${formatRole(anchor, isPrimary)} | \`${escapeCell(anchor.locator)}\` | ${mod} | ${sim} | ${escapeCell(formatAuditAnchor(anchor))} |`,
     );
   }
   lines.push("");
@@ -112,9 +113,14 @@ export function renderEvidenceTable(lines: string[], findings: readonly Finding[
 
 export function renderUnexpandedCandidatePreview(lines: string[], report: EvaluationReport, maxRows = 5): void {
   if (report.findings.length === 0) return;
+  const allShadow = report.findings.every((finding) => finding.rule_lifecycle === "shadow");
   lines.push("### 二、未展开的候选信号速览");
   lines.push("");
-  lines.push("以下为当前观察期（`shadow`）命中的代码位置，默认不展开为阻塞根因；如需完整蓝图请启用 `--trial` 或查看 JSON 报告：");
+  lines.push(
+    allShadow
+      ? "以下为当前观察期（`shadow`）命中的代码位置，默认不展开为阻塞根因；如需完整蓝图请启用 `--trial` 或查看 JSON 报告："
+      : "以下为未在顶层根因展开的候选代码位置（可能受观察期规则或展开上限限制），完整明细见 JSON 报告：",
+  );
   lines.push("");
   lines.push("| 原始文件与行号 | 所属模块 | 规则 | 相似度 | 说明 |");
   lines.push("| --- | --- | --- | ---: | --- |");
