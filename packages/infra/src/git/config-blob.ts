@@ -69,10 +69,13 @@ export function readBlobBuffersBatch(cwd: string, blobOids: readonly string[]): 
     const header = output.subarray(offset, newline).toString("utf8");
     offset = newline + 1;
     const parts = header.split(" ");
-    if (parts.length < 3 || parts[1] !== "blob") continue;
+    if (parts.length === 2 && parts[1] === "missing") continue;
+    if (parts.length < 3) break;
     const size = Number(parts[2]);
     if (!Number.isFinite(size) || size < 0 || offset + size > output.length) break;
-    result.set(expectedOid, output.subarray(offset, offset + size));
+    if (parts[0] === expectedOid && parts[1] === "blob") {
+      result.set(expectedOid, output.subarray(offset, offset + size));
+    }
     offset += size + 1;
   }
   return result;

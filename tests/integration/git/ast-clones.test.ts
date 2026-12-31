@@ -190,4 +190,37 @@ describe("AST clone candidates", () => {
     expect(parseCalls).toBe(0);
     expect(result.not_measured).toContain("ast_not_measured:src/generated-huge.js:file_too_large");
   });
+
+  it("only streams unchanged corpus files matching active query language families", async () => {
+    const sandbox = new GitSandbox(false);
+    writeSegConfig(sandbox);
+    sandbox.write("src/unrelated.ts", cloneSource(0));
+    sandbox.write("src/unrelated.js", "export function noop(x) { return x + 1; }\n");
+    sandbox.write("src/existing.py", "def helper(items):\n    out = [x.strip() for x in items if x]\n    return '|'.join(out)\n");
+    const base = sandbox.commitAll("mixed languages");
+
+    sandbox.write(
+      "src/changed.py",
+      "def repair(values):\n    cleaned = [v.strip() for v in values if v]\n    if not cleaned:\n        raise ValueError('empty')\n    return '|'.join(cleaned)\n",
+    );
+    const target = sandbox.commitAll("python only change");
+
+    const parsedPaths: string[] = [];
+    const { createTreeSitterAstOracle } = await import("@seg/infra");
+    const inner = createTreeSitterAstOracle();
+    await analyzeAstQuality({
+      ...request(sandbox, base, target, ["src/changed.py"]),
+      oracle: {
+        parse: async (req) => {
+          parsedPaths.push(req.path);
+          return inner.parse(req);
+        },
+      },
+    });
+
+    expect(parsedPaths).toContain("src/changed.py");
+    expect(parsedPaths).toContain("src/existing.py");
+    expect(parsedPaths).not.toContain("src/unrelated.ts");
+    expect(parsedPaths).not.toContain("src/unrelated.js");
+  });
 });
