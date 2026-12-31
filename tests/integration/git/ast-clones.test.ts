@@ -113,4 +113,114 @@ describe("AST clone candidates", () => {
     const result = await analyzeAstQuality(request(sandbox, base, target, paths));
     expect(result.findings.filter((finding) => finding.rule_id === "cluster.boilerplate-clone-wave")).toEqual([]);
   });
+
+  it("streams unchanged corpus files against changed query functions without flagging unchanged files", async () => {
+    const sandbox = new GitSandbox(false);
+    writeSegConfig(sandbox);
+    sandbox.write("src/existing0.ts", cloneSource(0));
+    sandbox.write("src/existing1.ts", cloneSource(1));
+    sandbox.write("src/existing2.ts", cloneSource(2));
+    const base = sandbox.commitAll("existing corpus");
+
+    sandbox.write("src/new-clone.ts", cloneSource(3));
+    const target = sandbox.commitAll("add one matching file");
+
+    const result = await analyzeAstQuality(request(sandbox, base, target, ["src/new-clone.ts"]));
+    const clones = result.findings.filter((finding) => finding.rule_id === "cluster.boilerplate-clone-wave");
+
+    expect(clones).toHaveLength(1);
+    expect(evidencePath(clones[0]!)).toBe("src/new-clone.ts");
+    expect(clones[0]!.evidence.slice(1).map((item) => item.locator)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("src/existing0.ts:"),
+        expect.stringContaining("src/existing1.ts:"),
+        expect.stringContaining("src/existing2.ts:"),
+      ]),
+    );
+    expect(result.stats.target_files).toBe(4);
+    expect(result.stats.eligible_functions).toBe(1);
+  });
+
+  it("skips parsing unchanged corpus files when no changed AST functions are eligible", async () => {
+    const sandbox = new GitSandbox(false);
+    writeSegConfig(sandbox);
+    sandbox.write("src/existing0.ts", cloneSource(0));
+    sandbox.write("src/existing1.ts", cloneSource(1));
+    const base = sandbox.commitAll("existing corpus");
+
+    sandbox.write("docs/notes.md", "# Docs only change\n");
+    const target = sandbox.commitAll("docs only");
+
+    let parseCalls = 0;
+    const result = await analyzeAstQuality({
+      ...request(sandbox, base, target, ["docs/notes.md"]),
+      oracle: {
+        parse: async () => {
+          parseCalls += 1;
+          throw new Error("should not parse unchanged files when no AST query functions exist");
+        },
+      },
+    });
+
+    expect(parseCalls).toBe(0);
+    expect(result.findings).toEqual([]);
+    expect(result.stats.eligible_functions).toBe(0);
+  });
+
+  it("marks oversized generated files as not_measured instead of parsing them", async () => {
+    const sandbox = new GitSandbox(false);
+    writeSegConfig(sandbox);
+    const base = sandbox.commitAll("config");
+
+    const hugeGenerated = `export const table = [${Array.from({ length: 60000 }, () => "123456789").join(",")}];\n`;
+    sandbox.write("src/generated-huge.js", hugeGenerated);
+    const target = sandbox.commitAll("add huge generated file");
+
+    let parseCalls = 0;
+    const result = await analyzeAstQuality({
+      ...request(sandbox, base, target, ["src/generated-huge.js"]),
+      oracle: {
+        parse: async () => {
+          parseCalls += 1;
+          throw new Error("should not parse oversized blobs");
+        },
+      },
+    });
+
+    expect(parseCalls).toBe(0);
+    expect(result.not_measured).toContain("ast_not_measured:src/generated-huge.js:file_too_large");
+  });
+
+  it("only streams unchanged corpus files matching active query language families", async () => {
+    const sandbox = new GitSandbox(false);
+    writeSegConfig(sandbox);
+    sandbox.write("src/unrelated.ts", cloneSource(0));
+    sandbox.write("src/unrelated.js", "export function noop(x) { return x + 1; }\n");
+    sandbox.write("src/existing.py", "def helper(items):\n    out = [x.strip() for x in items if x]\n    return '|'.join(out)\n");
+    const base = sandbox.commitAll("mixed languages");
+
+    sandbox.write(
+      "src/changed.py",
+      "def repair(values):\n    cleaned = [v.strip() for v in values if v]\n    if not cleaned:\n        raise ValueError('empty')\n    return '|'.join(cleaned)\n",
+    );
+    const target = sandbox.commitAll("python only change");
+
+    const parsedPaths: string[] = [];
+    const { createTreeSitterAstOracle } = await import("@seg/infra");
+    const inner = createTreeSitterAstOracle();
+    await analyzeAstQuality({
+      ...request(sandbox, base, target, ["src/changed.py"]),
+      oracle: {
+        parse: async (req) => {
+          parsedPaths.push(req.path);
+          return inner.parse(req);
+        },
+      },
+    });
+
+    expect(parsedPaths).toContain("src/changed.py");
+    expect(parsedPaths).toContain("src/existing.py");
+    expect(parsedPaths).not.toContain("src/unrelated.ts");
+    expect(parsedPaths).not.toContain("src/unrelated.js");
+  });
 });

@@ -1,5 +1,5 @@
 import { isValidOid } from "./oid.js";
-import { runGit, runGitBuffer } from "./process.js";
+import { runGit, runGitBuffer, runGitBufferWithInput } from "./process.js";
 
 export interface GitTreeEntry {
   mode: string;
@@ -44,6 +44,41 @@ export function listTreeEntries(cwd: string, oid: string): Map<string, GitTreeEn
 export function readBlobBuffer(cwd: string, blobOid: string): Buffer {
   if (!isValidOid(blobOid)) throw new Error("a full blob OID is required");
   return runGitBuffer(cwd, ["cat-file", "blob", blobOid]);
+}
+
+export function readBlobBuffersBatch(cwd: string, blobOids: readonly string[]): Map<string, Buffer> {
+  const unique = [...new Set(blobOids)];
+  if (unique.length === 0) return new Map();
+  for (const oid of unique) {
+    if (!isValidOid(oid)) throw new Error("a full blob OID is required");
+  }
+  const result = new Map<string, Buffer>();
+  let output: Buffer;
+  try {
+    output = runGitBufferWithInput(cwd, ["cat-file", "--batch"], `${unique.join("\n")}\n`);
+  } catch {
+    for (const oid of unique) {
+      try { result.set(oid, readBlobBuffer(cwd, oid)); } catch { /* caller falls back */ }
+    }
+    return result;
+  }
+  let offset = 0;
+  for (const expectedOid of unique) {
+    const newline = output.indexOf(0x0a, offset);
+    if (newline === -1) break;
+    const header = output.subarray(offset, newline).toString("utf8");
+    offset = newline + 1;
+    const parts = header.split(" ");
+    if (parts.length === 2 && parts[1] === "missing") continue;
+    if (parts.length < 3) break;
+    const size = Number(parts[2]);
+    if (!Number.isFinite(size) || size < 0 || offset + size > output.length) break;
+    if (parts[0] === expectedOid && parts[1] === "blob") {
+      result.set(expectedOid, output.subarray(offset, offset + size));
+    }
+    offset += size + 1;
+  }
+  return result;
 }
 
 export function readGitBlob(cwd: string, oid: string, path: string): string {

@@ -5,6 +5,8 @@ import {
   createWorktreeTree,
   diffNumstat,
   isValidOid,
+  listTreeEntries,
+  readBlobBuffersBatch,
   resolveCommitOid,
   resolveHeadOid,
   resolveMergeBase,
@@ -95,5 +97,24 @@ describe("immutable Git primitives", () => {
     expect(resolveRemotePrHead(sandbox.cwd, 7)).toBe(head);
     expect(() => resolveRemotePrHead(sandbox.cwd, 0)).toThrow();
     expect(() => resolveRemotePrHead(sandbox.cwd, 8)).toThrow();
+  });
+
+  it("reads blobs in batch while safely skipping commit and missing OIDs", () => {
+    const sandbox = new GitSandbox();
+    sandbox.write("a.txt", "alpha-content\n");
+    sandbox.write("b.txt", "beta-content\n");
+    const commitOid = sandbox.commitAll("two blobs");
+    const entries = listTreeEntries(sandbox.cwd, commitOid);
+    const oidA = entries.get("a.txt")!.oid;
+    const oidB = entries.get("b.txt")!.oid;
+    const missingOid = "0".repeat(40);
+
+    const batch = readBlobBuffersBatch(sandbox.cwd, [oidA, commitOid, missingOid, oidB]);
+
+    expect(batch.size).toBe(2);
+    expect(batch.get(oidA)?.toString("utf8")).toBe("alpha-content\n");
+    expect(batch.get(oidB)?.toString("utf8")).toBe("beta-content\n");
+    expect(batch.has(commitOid)).toBe(false);
+    expect(batch.has(missingOid)).toBe(false);
   });
 });

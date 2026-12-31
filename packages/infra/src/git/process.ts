@@ -20,3 +20,13 @@ export function runGitBuffer(cwd: string, args: string[]): Buffer {
     env: process.env,
   });
 }
+
+export function runGitBufferWithInput(cwd: string, args: string[], input: string): Buffer {
+  return execFileSync("git", args, {
+    cwd,
+    input,
+    maxBuffer: MAX_GIT_OUTPUT,
+    stdio: ["pipe", "pipe", "pipe"],
+    env: process.env,
+  });
+}

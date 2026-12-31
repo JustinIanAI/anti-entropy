@@ -54,15 +54,28 @@ function hash32(value: string, seed: number): number {
 }
 
 export function minHashSignature(grams: Iterable<string>, permutations = 64): number[] {
-  const values = [...grams];
   const signature = Array.from({ length: permutations }, () => 0xffffffff);
-  for (const gram of values) {
+  for (const gram of grams) {
     for (let seed = 0; seed < permutations; seed += 1) {
       const hash = hash32(gram, seed + 1);
       if (hash < signature[seed]!) signature[seed] = hash;
     }
   }
   return signature;
+}
+
+export function lshBandKeys(
+  signature: readonly number[],
+  bands = 16,
+  rows = 4,
+): string[] {
+  const keys: string[] = [];
+  for (let band = 0; band < bands; band += 1) {
+    const start = band * rows;
+    const segment = signature.slice(start, start + rows).join(",");
+    keys.push(`${band}:${hash32(segment, band + 1)}`);
+  }
+  return keys;
 }
 
 export function lshCandidatePairs(
@@ -72,11 +85,13 @@ export function lshCandidatePairs(
 ): Array<[string, string]> {
   const buckets = new Map<string, string[]>();
   for (const item of items) {
-    for (let band = 0; band < bands; band += 1) {
-      const start = band * rows;
-      const segment = item.signature.slice(start, start + rows).join(",");
-      const key = `${band}:${hash32(segment, band + 1)}`;
-      buckets.set(key, [...(buckets.get(key) ?? []), item.id]);
+    for (const key of lshBandKeys(item.signature, bands, rows)) {
+      let ids = buckets.get(key);
+      if (!ids) {
+        ids = [];
+        buckets.set(key, ids);
+      }
+      ids.push(item.id);
     }
   }
 

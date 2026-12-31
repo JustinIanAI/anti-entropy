@@ -12,11 +12,14 @@ export function astErrorCode(error: unknown): string {
   return typeof code === "string" ? code : "parse_failed";
 }
 
+const MAX_AST_BLOB_BYTES = 512 * 1024;
+
 export async function loadAstGitFile(input: {
   cwd: string;
   revision: string;
   path: string;
   entry: GitTreeEntry;
+  blobBuffer?: Buffer;
   oracle: AstOraclePort;
   notMeasured: string[];
   base?: boolean;
@@ -25,7 +28,12 @@ export async function loadAstGitFile(input: {
   const prefix = input.base ? "ast_base_not_measured" : "ast_not_measured";
   let source: string;
   try {
-    source = new TextDecoder("utf-8", { fatal: true }).decode(readBlobBuffer(input.cwd, input.entry.oid));
+    const raw = input.blobBuffer ?? readBlobBuffer(input.cwd, input.entry.oid);
+    if (raw.byteLength > MAX_AST_BLOB_BYTES) {
+      input.notMeasured.push(`${prefix}:${input.path}:file_too_large`);
+      return { errorCode: "file_too_large" };
+    }
+    source = new TextDecoder("utf-8", { fatal: true }).decode(raw);
   } catch (error) {
     const code = "decode_error";
     input.notMeasured.push(`${prefix}:${input.path}:${code}`);
